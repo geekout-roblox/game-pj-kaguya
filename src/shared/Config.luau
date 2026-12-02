@@ -20,6 +20,7 @@ Config.Debug = {
 	FastNight = 40, -- 月の使いがステージに着くまで見られる長さ
 	FastMorning = 5,
 	LogAnalyticsErrors = true, -- 分析イベントを送れなかったときに出力に出す
+	GiveAllWeapons = true, -- ショップ（PR⑤）ができるまで、全員に3つの武器を持たせる
 }
 
 -- 乗って使う場所（集光器など）が続けて反応しないための間隔（秒）
@@ -44,14 +45,15 @@ Config.LiveGauge = {
 	Damage = { small = 5, lantern = 15, boss = 40 },
 	SabiMax = 100,
 	SabiPerRepel = { small = 4, lantern = 10, boss = 0 },
+	SabiBossDamageRatio = 0.25, -- サビの大技が満月ボスに与えるダメージ（最大体力に対する割合）
 }
 
 -- 月の使い
 Config.Messenger = {
 	Types = {
-		small = { health = 30, speed = 8 },
-		lantern = { health = 120, speed = 5 },
-		boss = { health = 2000, speed = 3 },
+		small = { health = 30, speed = 8, scale = 1 },
+		lantern = { health = 120, speed = 5, scale = 1.4 },
+		boss = { health = 2000, speed = 3, scale = 3.5 },
 	},
 	BossEveryNights = 7,
 	BossHealthGrowth = 0.5, -- 満月ボスは回ごとに体力 +50%
@@ -91,8 +93,19 @@ Config.MilestoneNights = { 10, 25, 50, 100 }
 -- 武器
 Config.Weapons = {
 	neon_sword = { price = 0, damage = 15, cooldown = 0.4, range = 8 },
-	bubble_gun = { price = 150, damage = 6, cooldown = 0.15, range = 60, usesLight = true },
-	speaker = { price = 250, damage = 4, cooldown = 1.0, radius = 14, perPlayer = 1 },
+	-- 光を1個使って撃つ。光がないときは弱い泡（damage × noLightMul）
+	bubble_gun = {
+		price = 150,
+		damage = 6,
+		cooldown = 0.15,
+		range = 60,
+		usesLight = true,
+		noLightMul = 0.5,
+		aimDot = 0.85, -- 正面からどれくらいずれた使いまで狙うか（1 に近いほど正面だけ）
+		bubbleSpeed = 90,
+	},
+	-- 夜のあいだだけ置ける。音の波で近くの使いにダメージを与え、少し押し返す
+	speaker = { price = 250, damage = 4, cooldown = 1.0, radius = 14, perPlayer = 1, pushBack = 3 },
 }
 Config.UpgradePrices = { 100, 200, 350, 500 } -- Lv2〜Lv5
 Config.UpgradeDamageStep = 0.2

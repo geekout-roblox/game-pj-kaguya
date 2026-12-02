@@ -7,6 +7,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
+
 local PHASE_LABELS: { [string]: string } = { day = "昼", night = "夜", morning = "朝" }
 
 local HudController = {}
@@ -21,8 +23,8 @@ function HudController:Init()
 
 	label = Instance.new("TextLabel")
 	label.Name = "PhaseLabel"
-	label.Size = UDim2.fromOffset(340, 48)
-	label.Position = UDim2.new(0.5, -170, 0, 12)
+	label.Size = UDim2.fromOffset(420, 48)
+	label.Position = UDim2.new(0.5, -210, 0, 12)
 	label.BackgroundTransparency = 0.3
 	label.BackgroundColor3 = Color3.fromRGB(30, 22, 70)
 	label.TextColor3 = Color3.fromRGB(255, 244, 207)
@@ -49,12 +51,15 @@ function HudController:Start()
 		local isBossNight = ReplicatedStorage:GetAttribute("IsBossNight") == true
 		local remain = math.max(0, math.ceil(endsAt - workspace:GetServerTimeNow()))
 		label.Text = string.format(
-			"%d夜目%s  %s 残り%d秒  ライブ %d",
+			"%d夜目%s  %s 残り%d秒  ライブ %d  サビ %d%%",
 			night,
 			if isBossNight then " 満月" else "",
 			PHASE_LABELS[phase] or tostring(phase),
 			remain,
-			gauge
+			gauge,
+			math.floor(
+				((ReplicatedStorage:GetAttribute("SabiGauge") or 0) :: number) / Config.LiveGauge.SabiMax * 100 + 0.5
+			)
 		)
 
 		local player = Players.LocalPlayer

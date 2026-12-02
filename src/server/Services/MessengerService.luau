@@ -4,7 +4,7 @@
 -- （企画変更ログ 2026-12-02「通り道3本ではなく、いろいろな場所から出す」）。
 -- ステージに着くと PhaseService:damageLiveGauge() でライブゲージを減らし、消える。
 -- 武器で体力を0にすると「キラキラ消えて月へ帰る」（血・倒れる表現は使わない）。
--- PR③ではザコ（small）だけ出す。提灯持ち・満月ボスは PR④。
+-- 種類：ザコ（small）、提灯持ち（lantern・4夜目から）、満月ボス（boss・7夜ごと。回を重ねるごとに体力が増える）。
 -- 数・速さは Config.NightTable（1〜7夜）と Config.EndlessGrowth（8夜目以降）、人数補正は Config.Messenger.PlayerScale。
 
 local Players = game:GetService("Players")
@@ -14,6 +14,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Analytics = require(script.Parent.Parent.Analytics)
+local Notice = require(script.Parent.Parent.Notice)
 local PhaseService = require(script.Parent.PhaseService)
 
 export type Messenger = {
@@ -23,6 +24,7 @@ export type Messenger = {
 	health: number,
 	maxHealth: number,
 	speed: number,
+	floatHeight: number, -- 地面からの高さ（大きい使いほど高い）
 	position: Vector3, -- 地面の高さでの位置（y = 0）
 	direction: Vector3, -- ステージへ向かう向き（y = 0 の単位ベクトル）
 	isAlive: boolean,
@@ -55,19 +57,28 @@ function MessengerService.getAlive(): { Messenger }
 	return alive
 end
 
--- その夜に出す数と速さの倍率（8夜目以降は計算式で伸ばす）
-function MessengerService.getNightPlan(night: number): (number, number)
+-- その夜に出すザコの数・提灯持ちの数・速さの倍率（8夜目以降は計算式で伸ばす）
+function MessengerService.getNightPlan(night: number): (number, number, number)
 	local tableSize = #Config.NightTable
 	if night <= tableSize then
 		local row = Config.NightTable[night]
-		return row.small, row.speedMul
+		return row.small, row.lantern, row.speedMul
 	end
 	local last = Config.NightTable[tableSize]
 	local extraNights = night - tableSize
-	local addedSmall =
-		math.floor(Config.EndlessGrowth.AddEnemies * extraNights * (1 - Config.EndlessGrowth.LanternShare))
+	local added = Config.EndlessGrowth.AddEnemies * extraNights
+	local addedLantern = math.floor(added * Config.EndlessGrowth.LanternShare)
+	local addedSmall = added - addedLantern
 	local speedMul = math.min(Config.Messenger.SpeedCap, last.speedMul + Config.EndlessGrowth.SpeedStep * extraNights)
-	return last.small + addedSmall, speedMul
+	-- 7夜目の表は満月の夜（提灯持ち 0）なので、提灯持ちは 6夜目の数を土台にする
+	local lanternBase = Config.NightTable[tableSize - 1].lantern
+	return last.small + addedSmall, lanternBase + addedLantern, speedMul
+end
+
+-- 満月ボスの体力（7夜目は基本の体力、14夜目は +50%、21夜目は +100% …）
+function MessengerService.getBossHealth(night: number): number
+	local bossIndex = math.max(1, math.floor(night / Config.Messenger.BossEveryNights))
+	return Config.Messenger.Types.boss.health * (1 + Config.Messenger.BossHealthGrowth * (bossIndex - 1))
 end
 
 local function getPlayerScale(): number
@@ -118,6 +129,24 @@ local function buildModel(kind: string): (Model, BasePart, Frame)
 	glow.Brightness = 1
 	glow.Parent = robe
 
+	if kind == "lantern" then
+		-- 提灯を前に提げる
+		local lantern = makePart(model, "Lantern", Vector3.new(0.9, 1.2, 0.9), Color3.fromRGB(255, 211, 107))
+		lantern.Material = Enum.Material.Neon
+		lantern.CFrame = CFrame.new(0.9, 0.2, -1.6)
+		local lanternLight = Instance.new("PointLight")
+		lanternLight.Color = Color3.fromRGB(255, 211, 107)
+		lanternLight.Range = 10
+		lanternLight.Parent = lantern
+	elseif kind == "boss" then
+		-- 頭の上に月の輪
+		local halo = makePart(model, "Halo", Vector3.new(0.15, 3, 3), Color3.fromRGB(255, 236, 170))
+		halo.Shape = Enum.PartType.Cylinder
+		halo.Material = Enum.Material.Neon
+		halo.CFrame = CFrame.new(0, 4.1, 0.3) * CFrame.Angles(0, 0, math.rad(90))
+		halo.Transparency = 0.2
+	end
+
 	-- 向きと位置は WorldPivot（足元の中心）を基準に動かす。PrimaryPart は使わない（円柱の向きが変わるため）
 	model.WorldPivot = CFrame.new()
 
@@ -139,6 +168,11 @@ local function buildModel(kind: string): (Model, BasePart, Frame)
 	fill.BorderSizePixel = 0
 	fill.Parent = back
 	billboard.Parent = model
+
+	local scale = Config.Messenger.Types[kind].scale or 1
+	if scale ~= 1 then
+		model:ScaleTo(scale)
+	end
 
 	return model, robe, fill
 end
@@ -205,7 +239,7 @@ function MessengerService.damage(messenger: Messenger, amount: number, player: P
 end
 
 local function getPivot(messenger: Messenger, bob: number): CFrame
-	local position = messenger.position + Vector3.new(0, Config.Messenger.FloatHeight + bob, 0)
+	local position = messenger.position + Vector3.new(0, messenger.floatHeight + bob, 0)
 	return CFrame.lookAt(position, position + messenger.direction)
 end
 
@@ -217,17 +251,33 @@ local function pickSpawnPosition(): Vector3
 	return stageCenter + Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
 end
 
-local function spawnMessenger(kind: string, speedMul: number)
+-- スピーカーなどで、ステージから遠ざける向きに押し返す（ボスは押し返されにくい）
+function MessengerService.pushBack(messenger: Messenger, distance: number)
+	if not messenger.isAlive or distance <= 0 then
+		return
+	end
+	local resistance = if messenger.kind == "boss" then 0.2 else 1
+	messenger.position -= messenger.direction * distance * resistance
+end
+
+function MessengerService.getStageCenter(): Vector3
+	return stageCenter
+end
+
+local function spawnMessenger(kind: string, speedMul: number, health: number?)
 	local stats = Config.Messenger.Types[kind]
+	local maxHealth = health or stats.health
+	local scale = stats.scale or 1
 	local model, root, healthBar = buildModel(kind)
 	local position = pickSpawnPosition()
 	local messenger: Messenger = {
 		kind = kind,
 		model = model,
 		root = root,
-		health = stats.health,
-		maxHealth = stats.health,
+		health = maxHealth,
+		maxHealth = maxHealth,
 		speed = stats.speed * speedMul,
+		floatHeight = Config.Messenger.FloatHeight + 2 * (scale - 1),
 		position = position,
 		direction = (stageCenter - position).Unit,
 		isAlive = true,
@@ -263,15 +313,31 @@ local function getNightDuration(): number
 end
 
 local function runNight(night: number)
-	local smallCount, speedMul = MessengerService.getNightPlan(night)
-	local count = math.max(1, math.floor(smallCount * getPlayerScale() + 0.5))
+	local smallCount, lanternCount, speedMul = MessengerService.getNightPlan(night)
+	local scale = getPlayerScale()
+	local queue: { string } = {}
+	for _ = 1, math.max(1, math.floor(smallCount * scale + 0.5)) do
+		table.insert(queue, "small")
+	end
+	for _ = 1, math.floor(lanternCount * scale + 0.5) do
+		table.insert(queue, math.random(1, #queue + 1), "lantern")
+	end
+	-- 満月の夜は、出てくる列のまんなかで満月ボスが現れる
+	local bossIndex = if PhaseService:isBossNight() then math.max(1, math.floor(#queue / 2)) else 0
+
 	local window = getNightDuration() * Config.Messenger.SpawnWindowRatio
-	local interval = window / count
-	for _ = 1, count do
+	local interval = window / math.max(1, #queue)
+	for index, kind in queue do
 		if PhaseService:getPhase() ~= "night" then
 			return
 		end
-		spawnMessenger("small", speedMul)
+		spawnMessenger(kind, speedMul)
+		if index == bossIndex then
+			spawnMessenger("boss", speedMul, MessengerService.getBossHealth(night))
+			for _, player in Players:GetPlayers() do
+				Notice.send(player, "満月の使いが現れた！ みんなで光を集中させよう！")
+			end
+		end
 		task.wait(interval)
 	end
 end
