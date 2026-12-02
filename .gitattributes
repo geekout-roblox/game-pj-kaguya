@@ -1,0 +1,6 @@
+# Windows / macOS どちらで作業しても改行コードをLFに統一する
+* text=auto eol=lf
+*.rbxl binary
+*.rbxm binary
+*.png binary
+*.jpg binary

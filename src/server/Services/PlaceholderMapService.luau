@@ -1,0 +1,98 @@
+--!strict
+-- 仮のマップ（確認用）。本物のマップを world/ に置いたら、このファイルは消す。
+-- Workspace に "Map" がすでにあれば何もしない。
+-- 他のサービスは Workspace.Map の中の名前（Collector / LightSpawn1〜8 / Lane1〜3）で場所を見つける。
+
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local PlaceholderMapService = {}
+
+local function makePart(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	position: Vector3,
+	color: Color3,
+	material: Enum.Material?
+): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.Position = position
+	part.Color = color
+	part.Material = material or Enum.Material.SmoothPlastic
+	part.Parent = parent
+	return part
+end
+
+local function applyLighting()
+	local phase = ReplicatedStorage:GetAttribute("Phase")
+	if phase == "night" then
+		Lighting.ClockTime = 0
+	elseif phase == "morning" then
+		Lighting.ClockTime = 6.5
+	else
+		Lighting.ClockTime = 14
+	end
+end
+
+function PlaceholderMapService:Init()
+	if workspace:FindFirstChild("Map") then
+		return
+	end
+
+	local map = Instance.new("Folder")
+	map.Name = "Map"
+
+	makePart(map, "map_town_01", Vector3.new(220, 1, 220), Vector3.new(0, -0.5, 0), Color3.fromRGB(70, 60, 110))
+	makePart(map, "map_stage_01", Vector3.new(40, 4, 20), Vector3.new(0, 2, -80), Color3.fromRGB(58, 47, 128))
+
+	local collector = makePart(
+		map,
+		"Collector",
+		Vector3.new(8, 6, 6),
+		Vector3.new(0, 7, -80),
+		Color3.fromRGB(95, 227, 255),
+		Enum.Material.Neon
+	)
+	collector.Shape = Enum.PartType.Cylinder
+	collector.Orientation = Vector3.new(0, 0, 90)
+
+	for index, x in { -60, 0, 60 } do
+		local lane = makePart(
+			map,
+			`Lane{index}`,
+			Vector3.new(8, 0.2, 140),
+			Vector3.new(x, 0.1, -10),
+			Color3.fromRGB(200, 200, 230)
+		)
+		lane.Transparency = 0.6
+		lane.CanCollide = false
+	end
+
+	for index = 1, Config.Light.SpawnPointCount do
+		local angle = (index / Config.Light.SpawnPointCount) * math.pi * 2
+		local marker = makePart(
+			map,
+			`LightSpawn{index}`,
+			Vector3.new(3, 0.2, 3),
+			Vector3.new(math.cos(angle) * 70, 0.1, 30 + math.sin(angle) * 50),
+			Color3.fromRGB(255, 122, 200),
+			Enum.Material.Neon
+		)
+		marker.CanCollide = false
+	end
+
+	map.Parent = workspace
+end
+
+function PlaceholderMapService:Start()
+	ReplicatedStorage:GetAttributeChangedSignal("Phase"):Connect(applyLighting)
+	applyLighting()
+end
+
+return PlaceholderMapService

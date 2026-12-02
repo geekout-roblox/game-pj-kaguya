@@ -1,3 +1,7 @@
-# チーム全員で同じバージョンのツールを使うための設定（rokit install で入る）
+# ツールのバージョンをチーム全員で固定するための設定
+# 使い方: リポジトリ直下で `rokit install`
 [tools]
-rojo = "rojo-rbx/rojo@7.6.1"
+rojo = "rojo-rbx/rojo@7.7.1"
+wally = "UpliftGames/wally@0.3.2"
+selene = "Kampfkarren/selene@0.32.0"
+stylua = "JohnnyMorganz/StyLua@2.6.0"

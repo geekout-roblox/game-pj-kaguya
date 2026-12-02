@@ -11,6 +11,8 @@
 
 各段階が終わったら、Notion「📋 タスク・スケジュール」に「PJ-KAGUYA 試作 v0.x を取り込む」を登録（PJ-BETA と同じ運用）。
 
+| ブランチ名（目安） | ① chore/studio-template（基盤）→ ② feature/cheer-light → ③ feature/messenger-basic → ④ feature/weapons-boss → ⑤ feature/shop-save → ⑥ feature/monetization |
+
 ## 完了の条件（試作全体）
 - ①〜⑥が入り、4人で10分以上遊べる
 - 7夜目の満月ボスまで到達でき、負けたら1夜目からやり直せる

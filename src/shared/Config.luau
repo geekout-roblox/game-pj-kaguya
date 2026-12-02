@@ -1,4 +1,5 @@
--- PJ-KAGUYA 設定ファイル（数値はすべて仮。テストプレイで調整する）
+--!strict
+-- PJ-KAGUYA 設定ファイル（PJ-ALPHA の Constants にあたる）（数値はすべて仮。テストプレイで調整する）
 -- 出典：Notion「PJ-KAGUYA GDD（試作版）」v0.2
 
 local Config = {}
@@ -90,20 +91,6 @@ Config.StageUpgrades = {
 	collector_capacity = { price = 150, bonus = 0.2 },
 }
 
--- 課金（IDは人が作成後に入れる。0のあいだは無効）
-Config.Monetization = {
-	GamePasses = {
-		fujyu_x2 = { id = 0, robux = 199 },
-		carry_plus2 = { id = 0, robux = 99 },
-		moonlight_neon_sword = { id = 0, robux = 299 },
-	},
-	DevProducts = {
-		fujyu_pack_s = { id = 0, robux = 25, amount = 100 },
-		fujyu_pack_m = { id = 0, robux = 99, amount = 450 },
-		fujyu_pack_l = { id = 0, robux = 399, amount = 2000 },
-		revive = { id = 0, robux = 49, gaugeRestore = 0.5, perRun = 1 },
-		sabi_now = { id = 0, robux = 29 },
-	},
-}
+-- 課金商品のIDと価格の目安は Products.luau
 
 return Config
