@@ -1,5 +1,29 @@
+# Wallyでインストールされるパッケージ（wally install で再生成できる）
+# フォルダ自体はRojoのビルドに必要なので .gitkeep だけ残す
+/Packages/*
+!/Packages/.gitkeep
+/ServerPackages/*
+!/ServerPackages/.gitkeep
+/DevPackages/
+
+# Roblox Studioのファイル（コードの正本はGit。プレイスファイルはコミットしない）
 *.rbxl
 *.rbxlx
-*.lock
-sourcemap.json
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxm
+*.rbxmx
+# ただし world/ に置くモデル（Studioで作って書き出したもの）はリポジトリで管理する
+!world/**/*.rbxm
+!world/**/*.rbxmx
+
+# selene が自動生成するRoblox標準ライブラリ定義
+roblox.yml
+
+# OS・エディタ
 .DS_Store
+Thumbs.db
+sourcemap.json
+
+# Claude Code の個人用設定（人ごとに違ってよい設定。チーム共通の設定は .claude/settings.json）
+.claude/settings.local.json

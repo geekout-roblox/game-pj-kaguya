@@ -1,0 +1,56 @@
+# main にマージされたら、ビルドして「開発用プレイス」に自動で公開する
+# 必要な設定（リポジトリの Settings → Secrets and variables → Actions）
+#   Secrets  : ROBLOX_API_KEY   … Roblox の Open Cloud APIキー（このプレイスへの公開権限だけを付ける）
+#   Variables: ROBLOX_UNIVERSE_ID … 開発用エクスペリエンスの ID
+#              ROBLOX_PLACE_ID    … 開発用プレイスの ID
+# 設定されていないリポジトリ（studio-template など）では、このワークフローは何もしない
+name: 開発用プレイスへ公開
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  ROJO_VERSION: "7.7.1"
+
+jobs:
+  publish:
+    if: ${{ vars.ROBLOX_PLACE_ID != '' && vars.ROBLOX_UNIVERSE_ID != '' }}
+    runs-on: ubuntu-latest
+    concurrency: publish-dev-place
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rojo をインストール
+        run: |
+          mkdir -p "$HOME/bin" && cd "$HOME/bin"
+          curl -sSLo rojo.zip "https://github.com/rojo-rbx/rojo/releases/download/v${ROJO_VERSION}/rojo-${ROJO_VERSION}-linux-x86_64.zip"
+          unzip -oq rojo.zip && chmod +x rojo
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: ビルド
+        run: rojo build -o place.rbxl
+
+      - name: 開発用プレイスに公開
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID }}
+          PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}
+        run: |
+          if [ -z "$ROBLOX_API_KEY" ]; then
+            echo "ROBLOX_API_KEY が設定されていないため、公開をスキップします"
+            exit 1
+          fi
+          status=$(curl -sS -o response.json -w "%{http_code}" -X POST \
+            "https://apis.roblox.com/universes/v1/${UNIVERSE_ID}/places/${PLACE_ID}/versions?versionType=Published" \
+            -H "x-api-key: ${ROBLOX_API_KEY}" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary @place.rbxl)
+          echo "応答コード: $status"
+          cat response.json
+          if [ "$status" != "200" ]; then
+            echo "公開に失敗しました。APIキーの権限と、エクスペリエンス・プレイスのIDを確認してください"
+            exit 1
+          fi
+          echo "開発用プレイスに公開しました（コミット: ${GITHUB_SHA::7}）"

@@ -1,0 +1,5 @@
+std = "roblox"
+
+[lints]
+# 未使用変数は警告にとどめる
+unused_variable = "warn"

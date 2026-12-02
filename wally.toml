@@ -1,0 +1,12 @@
+[package]
+# 新しいタイトルを作ったら name をタイトルのコードネームに変更する（例: geekout/game-pj-alpha）
+name = "geekout/game-pj-kaguya"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+private = true
+
+[dependencies]
+# 共通で使うパッケージはここに追加し、バージョンは必ず固定する
+
+[server-dependencies]

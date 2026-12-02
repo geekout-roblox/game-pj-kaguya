@@ -2,14 +2,105 @@
   "name": "game-pj-kaguya",
   "tree": {
     "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$path": "world"
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "Ambient": [
+          0.275,
+          0.275,
+          0.275
+        ],
+        "Brightness": 3,
+        "OutdoorAmbient": [
+          0.275,
+          0.275,
+          0.275
+        ],
+        "FogColor": [
+          0.753,
+          0.753,
+          0.753
+        ],
+        "FogEnd": 100000,
+        "GlobalShadows": true,
+        "ShadowSoftness": 0.2,
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "ClockTime": 14
+      },
+      "Sky": {
+        "$className": "Sky",
+        "$properties": {
+          "StarCount": 3000,
+          "SunAngularSize": 11,
+          "MoonAngularSize": 11
+        }
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.3,
+          "Offset": 0.25,
+          "Color": [
+            0.78,
+            0.78,
+            0.78
+          ],
+          "Decay": [
+            0.416,
+            0.439,
+            0.49
+          ],
+          "Glare": 0,
+          "Haze": 0
+        }
+      },
+      "Bloom": {
+        "$className": "BloomEffect",
+        "$properties": {
+          "Enabled": true,
+          "Intensity": 1,
+          "Size": 24,
+          "Threshold": 2
+        }
+      },
+      "SunRays": {
+        "$className": "SunRaysEffect",
+        "$properties": {
+          "Enabled": true,
+          "Intensity": 0.01,
+          "Spread": 0.1
+        }
+      },
+      "DepthOfField": {
+        "$className": "DepthOfFieldEffect",
+        "$properties": {
+          "Enabled": false,
+          "FarIntensity": 0.1,
+          "FocusDistance": 0.05,
+          "InFocusRadius": 30,
+          "NearIntensity": 0.75
+        }
+      }
+    },
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"
+      },
+      "Packages": {
+        "$path": "Packages"
       }
     },
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"
+      },
+      "ServerPackages": {
+        "$path": "ServerPackages"
       }
     },
     "StarterPlayer": {
@@ -17,11 +108,6 @@
         "Client": {
           "$path": "src/client"
         }
-      }
-    },
-    "Players": {
-      "$properties": {
-        "CharacterAutoLoads": true
       }
     }
   }
