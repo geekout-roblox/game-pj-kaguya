@@ -20,6 +20,7 @@ Config.Debug = {
 	FastNight = 40, -- 月の使いがステージに着くまで見られる長さ
 	FastMorning = 5,
 	LogAnalyticsErrors = true, -- 分析イベントを送れなかったときに出力に出す
+	StartNight = 1, -- 何夜目から始めるか（Studio だけ。例：4 で提灯持ち、7 で満月ボスをすぐ確認できる）
 	GiveAllWeapons = true, -- ショップ（PR⑤）ができるまで、全員に3つの武器を持たせる
 }
 
@@ -92,7 +93,8 @@ Config.MilestoneNights = { 10, 25, 50, 100 }
 
 -- 武器
 Config.Weapons = {
-	neon_sword = { price = 0, damage = 15, cooldown = 0.4, range = 8 },
+	-- range：当たる距離。frontDot：前方とみなす範囲（1 に近いほど正面だけ、-0.3 なら左右と少し後ろまで）
+	neon_sword = { price = 0, damage = 15, cooldown = 0.4, range = 12, frontDot = -0.3 },
 	-- 光を1個使って撃つ。光がないときは弱い泡（damage × noLightMul）
 	bubble_gun = {
 		price = 150,

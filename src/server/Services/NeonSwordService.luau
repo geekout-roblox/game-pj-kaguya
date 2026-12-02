@@ -12,8 +12,6 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local MessengerService = require(script.Parent.MessengerService)
 
 local TOOL_NAME = "weapon_neon_sword"
--- 前方とみなす向きの範囲（1 に近いほど正面だけ。0.2 は左右に広め）
-local FRONT_DOT = 0.2
 local BLADE_COLORS = { Color3.fromRGB(255, 122, 200), Color3.fromRGB(95, 227, 255) }
 
 local NeonSwordService = {}
@@ -35,7 +33,7 @@ local function showSlash(rootPart: BasePart)
 	slash.CanQuery = false
 	slash.Material = Enum.Material.Neon
 	slash.Color = BLADE_COLORS[math.random(1, #BLADE_COLORS)]
-	slash.Size = Vector3.new(Config.Weapons.neon_sword.range * 1.2, 0.3, 1.5)
+	slash.Size = Vector3.new(Config.Weapons.neon_sword.range * 1.6, 0.3, Config.Weapons.neon_sword.range * 0.8)
 	slash.CFrame = rootPart.CFrame * CFrame.new(0, 0.5, -Config.Weapons.neon_sword.range * 0.5)
 	slash.Transparency = 0.2
 	slash.Parent = workspace
@@ -68,7 +66,9 @@ local function onActivated(player: Player)
 		local offset = messenger.root.Position - origin
 		local flat = Vector3.new(offset.X, 0, offset.Z)
 		local distance = flat.Magnitude
-		if distance <= range and (distance < 1 or flat.Unit:Dot(forward) >= FRONT_DOT) then
+		-- 大きい使い（提灯持ち・満月ボス）は体の大きさの分だけ遠くからでも当たる
+		local reach = range + 1.5 * ((Config.Messenger.Types[messenger.kind].scale or 1) - 1)
+		if distance <= reach and (distance < 1 or flat.Unit:Dot(forward) >= Config.Weapons.neon_sword.frontDot) then
 			MessengerService.damage(messenger, damage, player)
 		end
 	end
