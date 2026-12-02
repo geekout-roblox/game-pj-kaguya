@@ -1,5 +1,6 @@
 --!strict
 -- 仮のHUD：何夜目（満月）、昼/夜/朝、残り時間、ライブゲージ。
+-- 2行目：持っている光／持てる数、みんなで納めた光、ライブの光（攻撃力ボーナス）。
 -- 状態は ReplicatedStorage の属性から読む（PhaseService が書く）。
 
 local Players = game:GetService("Players")
@@ -11,6 +12,7 @@ local PHASE_LABELS: { [string]: string } = { day = "昼", night = "夜", morning
 local HudController = {}
 
 local label: TextLabel
+local lightLabel: TextLabel
 
 function HudController:Init()
 	local gui = Instance.new("ScreenGui")
@@ -27,6 +29,13 @@ function HudController:Init()
 	label.TextScaled = true
 	label.Font = Enum.Font.GothamBold
 	label.Parent = gui
+
+	lightLabel = label:Clone()
+	lightLabel.Name = "LightLabel"
+	lightLabel.Size = UDim2.fromOffset(340, 32)
+	lightLabel.Position = UDim2.new(0.5, -170, 0, 64)
+	lightLabel.TextColor3 = Color3.fromRGB(255, 211, 107)
+	lightLabel.Parent = gui
 
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
@@ -46,6 +55,19 @@ function HudController:Start()
 			PHASE_LABELS[phase] or tostring(phase),
 			remain,
 			gauge
+		)
+
+		local player = Players.LocalPlayer
+		local carried = player:GetAttribute("CarriedLight") or 0
+		local carryLimit = player:GetAttribute("CarryLimit") or 5
+		local stored = ReplicatedStorage:GetAttribute("StoredLight") or 0
+		local buff = ReplicatedStorage:GetAttribute("LightBuff") or 0
+		lightLabel.Text = string.format(
+			"光 %d/%d  みんなで %d個  ライブの光 +%d%%",
+			carried,
+			carryLimit,
+			stored,
+			math.floor((buff :: number) * 100 + 0.5)
 		)
 	end)
 end

@@ -19,12 +19,17 @@ Config.Debug = {
 	FastDay = 15,
 	FastNight = 15,
 	FastMorning = 5,
+	LogAnalyticsErrors = true, -- 分析イベントを送れなかったときに出力に出す
 }
+
+-- 乗って使う場所（集光器など）が続けて反応しないための間隔（秒）
+Config.PadCooldownSeconds = 0.5
 
 -- 応援の光
 Config.Light = {
 	SpawnPointCount = 8,
 	SpawnInterval = 3, -- 秒ごとに1つ湧く（湧き場所ごと）
+	MaxOrbsPerSpawn = 2, -- 1か所に同時に浮かぶ光の数の上限
 	CarryLimit = 5,
 	CarryLimitPassBonus = 2, -- ゲームパス「光を運ぶ量＋2」
 	BuffPer = 100, -- 光100個ごとに
