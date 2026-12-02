@@ -20,6 +20,7 @@ Config.Debug = {
 	FastNight = 40, -- 月の使いがステージに着くまで見られる長さ
 	FastMorning = 5,
 	LogAnalyticsErrors = true, -- 分析イベントを送れなかったときに出力に出す
+	StartNight = 1, -- 何夜目から始めるか（Studio だけ。例：4 で提灯持ち、7 で満月ボスをすぐ確認できる）
 	GiveAllWeapons = true, -- ショップ（PR⑤）ができるまで、全員に3つの武器を持たせる
 }
 

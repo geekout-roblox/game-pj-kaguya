@@ -98,6 +98,9 @@ function PhaseService:Start()
 	local dayDuration = if isFast then Config.Debug.FastDay else Config.Phase.DayDuration
 	local nightDuration = if isFast then Config.Debug.FastNight else Config.Phase.NightDuration
 	local morningDuration = if isFast then Config.Debug.FastMorning else Config.Phase.MorningDuration
+	if RunService:IsStudio() and Config.Debug.StartNight > 1 then
+		currentNight = Config.Debug.StartNight
+	end
 
 	while true do
 		runPhase("day", dayDuration)
