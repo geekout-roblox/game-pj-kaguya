@@ -1,0 +1,3 @@
+# チーム全員で同じバージョンのツールを使うための設定（rokit install で入る）
+[tools]
+rojo = "rojo-rbx/rojo@7.6.1"

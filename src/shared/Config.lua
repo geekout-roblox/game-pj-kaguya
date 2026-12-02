@@ -12,6 +12,14 @@ Config.Phase = {
 	MorningDuration = 30,
 }
 
+-- 動作確認を早くするための設定。Studio で遊ぶときだけ有効（公開サーバーでは無視される）
+Config.Debug = {
+	FastPhases = true, -- true の間は下の短い時間で回す
+	FastDay = 15,
+	FastNight = 15,
+	FastMorning = 5,
+}
+
 -- 応援の光
 Config.Light = {
 	SpawnPointCount = 8,

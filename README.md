@@ -33,6 +33,7 @@ src/
     Remotes.lua          サーバーとクライアントの通信名
   server/
     GameLoop.server.lua  昼・夜・朝の切り替え（終わりなし）
+    PlaceholderMap.server.lua  仮のマップ（本物を置いたら消す）
     Systems/             光・月の使い・武器・経済・課金など（順に追加）
   client/
     Hud.client.lua       画面表示（仮）
@@ -42,7 +43,9 @@ docs/
 
 ## 開発のしかた
 
-- [Rojo](https://rojo.space/) で Studio と同期します：`rojo serve` → Studio の Rojo プラグインで Connect
+- **はじめての準備と動作確認の手順：[docs/SETUP.md](docs/SETUP.md)**
+- [Rojo](https://rojo.space/)（バージョンは `rokit.toml`）で Studio と同期します：`rojo serve` → Studio の Rojo プラグインで Connect
+- Studio では確認用に昼・夜・朝が短くなります（`Config.Debug`）
 - 開発用プレイスの最大人数は **4** に設定（Creator Hub）
 - プルリクエストは [docs/PR_PLAN.md](docs/PR_PLAN.md) の順で。各段階の終わりに Studio で人が遊んで確認
 - PJ-ALPHA（`game-pj-alpha`）のコード流用は OK。流用した部分はプルリクエストに書く

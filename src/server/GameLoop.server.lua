@@ -1,6 +1,7 @@
 -- 昼・夜・朝の切り替え（終わりなし）。PR①の範囲
 -- 状態は ReplicatedStorage の属性に置き、クライアントが読む
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -54,16 +55,25 @@ local function runPhase(phase, duration)
 	return true
 end
 
+-- Studio で確認するときだけ短い時間にする
+local fast = RunService:IsStudio() and Config.Debug.FastPhases
+local DAY = fast and Config.Debug.FastDay or Config.Phase.DayDuration
+local NIGHT = fast and Config.Debug.FastNight or Config.Phase.NightDuration
+local MORNING = fast and Config.Debug.FastMorning or Config.Phase.MorningDuration
+if fast then
+	print(string.format("[PJ-KAGUYA] 確認用の短い時間で動作中（昼%d秒・夜%d秒・朝%d秒）", DAY, NIGHT, MORNING))
+end
+
 ReplicatedStorage:SetAttribute("IsBossNight", false)
 
 while true do
-	runPhase("day", Config.Phase.DayDuration)
+	runPhase("day", DAY)
 
 	ReplicatedStorage:SetAttribute("IsBossNight", isBossNight(State.night))
-	local survived = runPhase("night", Config.Phase.NightDuration)
+	local survived = runPhase("night", NIGHT)
 
 	if survived then
-		runPhase("morning", Config.Phase.MorningDuration)
+		runPhase("morning", MORNING)
 		State.night += 1
 		State.liveGauge = ReplicatedStorage:GetAttribute("LiveGauge") or State.liveGauge
 	else
