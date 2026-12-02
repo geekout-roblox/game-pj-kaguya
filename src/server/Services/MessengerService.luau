@@ -1,6 +1,7 @@
 --!strict
 -- 月の使い（試作の指示書 v1「④月の使い」「⑤ライブゲージ」／ docs/PR_PLAN.md ③）。
--- 夜になると、通り道3本（Workspace.Map.Lane1〜3）の手前から、ステージへ向かって浮かんで進む。
+-- 夜になると、ステージを中心にした大きな円の上のいろいろな場所から出て、まっすぐステージへ浮かんで進む
+-- （企画変更ログ 2026-12-02「通り道3本ではなく、いろいろな場所から出す」）。
 -- ステージに着くと PhaseService:damageLiveGauge() でライブゲージを減らし、消える。
 -- 武器で体力を0にすると「キラキラ消えて月へ帰る」（血・倒れる表現は使わない）。
 -- PR③ではザコ（small）だけ出す。提灯持ち・満月ボスは PR④。
@@ -22,8 +23,8 @@ export type Messenger = {
 	health: number,
 	maxHealth: number,
 	speed: number,
-	laneX: number,
-	z: number,
+	position: Vector3, -- 地面の高さでの位置（y = 0）
+	direction: Vector3, -- ステージへ向かう向き（y = 0 の単位ベクトル）
 	isAlive: boolean,
 	healthBar: Frame,
 }
@@ -35,7 +36,7 @@ local EYE_COLOR = Color3.fromRGB(58, 47, 107)
 local MessengerService = {}
 
 local folder: Folder
-local laneXs: { number } = {}
+local stageCenter = Vector3.new(0, 0, -80)
 local messengers: { Messenger } = {}
 local repelledCallbacks: { (Player, string) -> () } = {}
 
@@ -104,11 +105,11 @@ local function buildModel(kind: string): (Model, BasePart, Frame)
 
 	local mask = makePart(model, "Mask", Vector3.new(1.4, 1.6, 0.2), MASK_COLOR)
 	mask.Material = Enum.Material.Glass
-	mask.CFrame = CFrame.new(0, 2.6, 0.95)
+	mask.CFrame = CFrame.new(0, 2.6, -0.95)
 
 	for _, x in { -0.35, 0.35 } do
 		local eye = makePart(model, "Eye", Vector3.new(0.45, 0.08, 0.05), EYE_COLOR)
-		eye.CFrame = CFrame.new(x, 2.75, 1.07)
+		eye.CFrame = CFrame.new(x, 2.75, -1.07)
 	end
 
 	local glow = Instance.new("PointLight")
@@ -203,10 +204,23 @@ function MessengerService.damage(messenger: Messenger, amount: number, player: P
 	return true
 end
 
+local function getPivot(messenger: Messenger, bob: number): CFrame
+	local position = messenger.position + Vector3.new(0, Config.Messenger.FloatHeight + bob, 0)
+	return CFrame.lookAt(position, position + messenger.direction)
+end
+
+-- 街側を中心に、左右 SpawnArcDegrees の範囲のランダムな方向から出す
+local function pickSpawnPosition(): Vector3
+	local halfArc = math.rad(Config.Messenger.SpawnArcDegrees) / 2
+	local angle = (math.random() * 2 - 1) * halfArc
+	local radius = Config.Messenger.SpawnRadius
+	return stageCenter + Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
+end
+
 local function spawnMessenger(kind: string, speedMul: number)
 	local stats = Config.Messenger.Types[kind]
-	local laneX = laneXs[math.random(1, #laneXs)]
 	local model, root, healthBar = buildModel(kind)
+	local position = pickSpawnPosition()
 	local messenger: Messenger = {
 		kind = kind,
 		model = model,
@@ -214,12 +228,12 @@ local function spawnMessenger(kind: string, speedMul: number)
 		health = stats.health,
 		maxHealth = stats.health,
 		speed = stats.speed * speedMul,
-		laneX = laneX + math.random(-2, 2),
-		z = Config.Messenger.StartZ,
+		position = position,
+		direction = (stageCenter - position).Unit,
 		isAlive = true,
 		healthBar = healthBar,
 	}
-	model:PivotTo(CFrame.new(messenger.laneX, Config.Messenger.FloatHeight, messenger.z) * CFrame.Angles(0, math.pi, 0))
+	model:PivotTo(getPivot(messenger, 0))
 	model.Parent = folder
 	table.insert(messengers, messenger)
 end
@@ -275,17 +289,15 @@ local function onPhaseChanged(phase: string, night: number)
 end
 
 local function step(deltaTime: number)
+	local now = os.clock()
 	for _, messenger in table.clone(messengers) do
 		if messenger.isAlive then
-			messenger.z -= messenger.speed * deltaTime
-			if messenger.z <= Config.Messenger.StageZ then
+			messenger.position += messenger.direction * messenger.speed * deltaTime
+			if (messenger.position - stageCenter).Magnitude <= Config.Messenger.StageReachRadius then
 				onReachedStage(messenger)
 			else
-				local bob = math.sin(os.clock() * 2 + messenger.laneX) * 0.4
-				messenger.model:PivotTo(
-					CFrame.new(messenger.laneX, Config.Messenger.FloatHeight + bob, messenger.z)
-						* CFrame.Angles(0, math.pi, 0)
-				)
+				local bob = math.sin(now * 2 + messenger.position.X) * 0.4
+				messenger.model:PivotTo(getPivot(messenger, bob))
 			end
 		end
 	end
@@ -299,16 +311,13 @@ end
 
 function MessengerService:Start()
 	local map = workspace:WaitForChild("Map")
-	for index = 1, Config.Messenger.LaneCount do
-		local lane = map:WaitForChild(`Lane{index}`, 10)
-		if lane and lane:IsA("BasePart") then
-			table.insert(laneXs, lane.Position.X)
-		else
-			warn(`[MessengerService] Map.Lane{index} が見つかりません`)
-		end
-	end
-	if #laneXs == 0 then
-		table.insert(laneXs, 0)
+	local stage = map:WaitForChild("map_stage_01", 10)
+	if stage and stage:IsA("BasePart") then
+		stageCenter = Vector3.new(stage.Position.X, 0, stage.Position.Z)
+	else
+		warn(
+			"[MessengerService] Map.map_stage_01 が見つかりません。ステージの位置を (0, 0, -80) とします"
+		)
 	end
 	PhaseService.phaseChanged:Connect(onPhaseChanged)
 	RunService.Heartbeat:Connect(step)

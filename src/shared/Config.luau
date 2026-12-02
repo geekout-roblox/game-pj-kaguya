@@ -53,15 +53,15 @@ Config.Messenger = {
 		lantern = { health = 120, speed = 5 },
 		boss = { health = 2000, speed = 3 },
 	},
-	LaneCount = 3,
 	BossEveryNights = 7,
 	BossHealthGrowth = 0.5, -- 満月ボスは回ごとに体力 +50%
 	-- 人数補正（少ないときに敵を減らす）
 	PlayerScale = { [1] = 0.5, [2] = 0.7, [3] = 0.85, [4] = 1.0 },
 	SpeedCap = 2.0,
 	SpawnWindowRatio = 0.5, -- 夜の最初のこの割合のあいだに、順番に出てくる
-	StartZ = 60, -- 出てくる位置（通り道の手前の端）
-	StageZ = -68, -- ここまで来たらステージに着いたとみなす
+	SpawnRadius = 110, -- ステージの中心からこの距離の円の上のどこかから出てくる
+	SpawnArcDegrees = 160, -- 出てくる方向の範囲（街側を中心に左右へ広げた角度）
+	StageReachRadius = 14, -- ステージの中心からこの距離まで来たら着いたとみなす
 	FloatHeight = 4, -- 地面からの高さ
 	VanishSeconds = 0.6, -- 倒したときにキラキラ消えて月へ帰る演出の長さ
 }

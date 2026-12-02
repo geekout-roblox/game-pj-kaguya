@@ -1,7 +1,7 @@
 --!strict
 -- 仮のマップ（確認用）。本物のマップを world/ に置いたら、このファイルは消す。
 -- Workspace に "Map" がすでにあれば何もしない。
--- 他のサービスは Workspace.Map の中の名前（Collector / LightSpawn1〜8 / Lane1〜3）で場所を見つける。
+-- 他のサービスは Workspace.Map の中の名前（map_stage_01 / Collector / CollectorZone / LightSpawn1〜8）で場所を見つける。
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -82,18 +82,6 @@ function PlaceholderMapService:Init()
 			Vector3.new(0, step * 0.65, -70 + (3 - step) * 2 + 2),
 			Color3.fromRGB(74, 61, 153)
 		)
-	end
-
-	for index, x in { -60, 0, 60 } do
-		local lane = makePart(
-			map,
-			`Lane{index}`,
-			Vector3.new(8, 0.2, 140),
-			Vector3.new(x, 0.1, -10),
-			Color3.fromRGB(200, 200, 230)
-		)
-		lane.Transparency = 0.6
-		lane.CanCollide = false
 	end
 
 	for index = 1, Config.Light.SpawnPointCount do
