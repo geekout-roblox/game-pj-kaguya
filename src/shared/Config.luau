@@ -17,7 +17,7 @@ Config.Phase = {
 Config.Debug = {
 	FastPhases = true, -- true の間は下の短い時間で回す
 	FastDay = 15,
-	FastNight = 15,
+	FastNight = 40, -- 月の使いがステージに着くまで見られる長さ
 	FastMorning = 5,
 	LogAnalyticsErrors = true, -- 分析イベントを送れなかったときに出力に出す
 }
@@ -59,6 +59,11 @@ Config.Messenger = {
 	-- 人数補正（少ないときに敵を減らす）
 	PlayerScale = { [1] = 0.5, [2] = 0.7, [3] = 0.85, [4] = 1.0 },
 	SpeedCap = 2.0,
+	SpawnWindowRatio = 0.5, -- 夜の最初のこの割合のあいだに、順番に出てくる
+	StartZ = 60, -- 出てくる位置（通り道の手前の端）
+	StageZ = -68, -- ここまで来たらステージに着いたとみなす
+	FloatHeight = 4, -- 地面からの高さ
+	VanishSeconds = 0.6, -- 倒したときにキラキラ消えて月へ帰る演出の長さ
 }
 
 -- 1〜7夜の表（それ以降は計算式）

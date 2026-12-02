@@ -3,11 +3,13 @@
 -- 状態は ReplicatedStorage の属性（Phase / Night / PhaseEndsAt / LiveGauge / IsBossNight）に置き、クライアントが読む。
 -- 他のサービスは PhaseService.phaseChanged を購読し、ライブゲージは PhaseService:damageLiveGauge() で減らす。
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Notice = require(script.Parent.Parent.Notice)
 
 export type Phase = "day" | "night" | "morning"
 
@@ -74,6 +76,12 @@ end
 
 local function resetRun()
 	runFailedRemote:FireAllClients(currentNight)
+	for _, player in Players:GetPlayers() do
+		Notice.send(
+			player,
+			`ライブが止まってしまった…（{currentNight}夜目まで）1夜目からもう一度！`
+		)
+	end
 	currentNight = 1
 	liveGauge = Config.LiveGauge.Max
 end
