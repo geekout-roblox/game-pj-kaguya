@@ -1,0 +1,317 @@
+--!strict
+-- 月の使い（試作の指示書 v1「④月の使い」「⑤ライブゲージ」／ docs/PR_PLAN.md ③）。
+-- 夜になると、通り道3本（Workspace.Map.Lane1〜3）の手前から、ステージへ向かって浮かんで進む。
+-- ステージに着くと PhaseService:damageLiveGauge() でライブゲージを減らし、消える。
+-- 武器で体力を0にすると「キラキラ消えて月へ帰る」（血・倒れる表現は使わない）。
+-- PR③ではザコ（small）だけ出す。提灯持ち・満月ボスは PR④。
+-- 数・速さは Config.NightTable（1〜7夜）と Config.EndlessGrowth（8夜目以降）、人数補正は Config.Messenger.PlayerScale。
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Analytics = require(script.Parent.Parent.Analytics)
+local PhaseService = require(script.Parent.PhaseService)
+
+export type Messenger = {
+	kind: string,
+	model: Model,
+	root: BasePart,
+	health: number,
+	maxHealth: number,
+	speed: number,
+	laneX: number,
+	z: number,
+	isAlive: boolean,
+	healthBar: Frame,
+}
+
+local ROBE_COLOR = Color3.fromRGB(244, 244, 250)
+local MASK_COLOR = Color3.fromRGB(255, 255, 255)
+local EYE_COLOR = Color3.fromRGB(58, 47, 107)
+
+local MessengerService = {}
+
+local folder: Folder
+local laneXs: { number } = {}
+local messengers: { Messenger } = {}
+local repelledCallbacks: { (Player, string) -> () } = {}
+
+-- 使いを追い返したときに呼ぶ処理を登録する（サビゲージ・報酬などで使う）
+function MessengerService.onRepelled(callback: (Player, string) -> ())
+	table.insert(repelledCallbacks, callback)
+end
+
+function MessengerService.getAlive(): { Messenger }
+	local alive = {}
+	for _, messenger in messengers do
+		if messenger.isAlive then
+			table.insert(alive, messenger)
+		end
+	end
+	return alive
+end
+
+-- その夜に出す数と速さの倍率（8夜目以降は計算式で伸ばす）
+function MessengerService.getNightPlan(night: number): (number, number)
+	local tableSize = #Config.NightTable
+	if night <= tableSize then
+		local row = Config.NightTable[night]
+		return row.small, row.speedMul
+	end
+	local last = Config.NightTable[tableSize]
+	local extraNights = night - tableSize
+	local addedSmall =
+		math.floor(Config.EndlessGrowth.AddEnemies * extraNights * (1 - Config.EndlessGrowth.LanternShare))
+	local speedMul = math.min(Config.Messenger.SpeedCap, last.speedMul + Config.EndlessGrowth.SpeedStep * extraNights)
+	return last.small + addedSmall, speedMul
+end
+
+local function getPlayerScale(): number
+	local count = math.clamp(#Players:GetPlayers(), 1, Config.MaxPlayers)
+	return Config.Messenger.PlayerScale[count] or 1
+end
+
+local function makePart(parent: Instance, name: string, size: Vector3, color: Color3): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.Color = color
+	part.Material = Enum.Material.SmoothPlastic
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Parent = parent
+	return part
+end
+
+-- 仮の見た目：白い装束（円すいに近い円柱）＋表情のない仮面＋細い目。オリジナルの形
+local function buildModel(kind: string): (Model, BasePart, Frame)
+	local model = Instance.new("Model")
+	model.Name = `enemy_messenger_{kind}`
+
+	local robe = makePart(model, "Robe", Vector3.new(4, 2.6, 2.6), ROBE_COLOR)
+	robe.Shape = Enum.PartType.Cylinder
+	robe.CFrame = CFrame.Angles(0, 0, math.rad(90))
+	robe.Transparency = 0.1
+
+	local head = makePart(model, "Head", Vector3.new(2, 2, 2), ROBE_COLOR)
+	head.Shape = Enum.PartType.Ball
+	head.CFrame = CFrame.new(0, 2.6, 0)
+
+	local mask = makePart(model, "Mask", Vector3.new(1.4, 1.6, 0.2), MASK_COLOR)
+	mask.Material = Enum.Material.Glass
+	mask.CFrame = CFrame.new(0, 2.6, 0.95)
+
+	for _, x in { -0.35, 0.35 } do
+		local eye = makePart(model, "Eye", Vector3.new(0.45, 0.08, 0.05), EYE_COLOR)
+		eye.CFrame = CFrame.new(x, 2.75, 1.07)
+	end
+
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(200, 190, 255)
+	glow.Range = 8
+	glow.Brightness = 1
+	glow.Parent = robe
+
+	-- 向きと位置は WorldPivot（足元の中心）を基準に動かす。PrimaryPart は使わない（円柱の向きが変わるため）
+	model.WorldPivot = CFrame.new()
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "HealthBar"
+	billboard.Size = UDim2.fromOffset(60, 8)
+	billboard.StudsOffset = Vector3.new(0, 4.2, 0)
+	billboard.AlwaysOnTop = true
+	billboard.Adornee = head
+	local back = Instance.new("Frame")
+	back.Size = UDim2.fromScale(1, 1)
+	back.BackgroundColor3 = Color3.fromRGB(30, 22, 70)
+	back.BorderSizePixel = 0
+	back.Parent = billboard
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = Color3.fromRGB(255, 211, 107)
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	billboard.Parent = model
+
+	return model, robe, fill
+end
+
+-- キラキラ消えて月へ帰る（上へ浮かびながら透明になる）
+local function vanish(messenger: Messenger)
+	local model = messenger.model
+	local healthBar = model:FindFirstChild("HealthBar")
+	if healthBar then
+		healthBar:Destroy()
+	end
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkle.Color = ColorSequence.new(Color3.fromRGB(255, 244, 207), Color3.fromRGB(95, 227, 255))
+	sparkle.Speed = NumberRange.new(4, 8)
+	sparkle.Lifetime = NumberRange.new(0.4, 0.8)
+	sparkle.SpreadAngle = Vector2.new(180, 180)
+	sparkle.Enabled = false
+	sparkle.Parent = messenger.root
+	sparkle:Emit(24)
+
+	local info = TweenInfo.new(Config.Messenger.VanishSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			TweenService:Create(descendant, info, {
+				Transparency = 1,
+				CFrame = descendant.CFrame + Vector3.new(0, 8, 0),
+			}):Play()
+		end
+	end
+	task.delay(Config.Messenger.VanishSeconds + 0.6, function()
+		model:Destroy()
+	end)
+end
+
+local function removeMessenger(messenger: Messenger)
+	messenger.isAlive = false
+	local index = table.find(messengers, messenger)
+	if index then
+		table.remove(messengers, index)
+	end
+end
+
+-- 武器から呼ぶ。体力が0になったら true を返す
+function MessengerService.damage(messenger: Messenger, amount: number, player: Player?): boolean
+	if not messenger.isAlive or amount <= 0 or amount ~= amount then
+		return false
+	end
+	messenger.health = math.max(0, messenger.health - amount)
+	messenger.healthBar.Size = UDim2.fromScale(messenger.health / messenger.maxHealth, 1)
+	if messenger.health > 0 then
+		return false
+	end
+	removeMessenger(messenger)
+	vanish(messenger)
+	if player then
+		player:SetAttribute("RepelledCount", ((player:GetAttribute("RepelledCount") :: number?) or 0) + 1)
+		Analytics.log(player, "messenger_repelled", 1, { messenger.kind })
+		for _, callback in repelledCallbacks do
+			task.spawn(callback, player, messenger.kind)
+		end
+	end
+	return true
+end
+
+local function spawnMessenger(kind: string, speedMul: number)
+	local stats = Config.Messenger.Types[kind]
+	local laneX = laneXs[math.random(1, #laneXs)]
+	local model, root, healthBar = buildModel(kind)
+	local messenger: Messenger = {
+		kind = kind,
+		model = model,
+		root = root,
+		health = stats.health,
+		maxHealth = stats.health,
+		speed = stats.speed * speedMul,
+		laneX = laneX + math.random(-2, 2),
+		z = Config.Messenger.StartZ,
+		isAlive = true,
+		healthBar = healthBar,
+	}
+	model:PivotTo(CFrame.new(messenger.laneX, Config.Messenger.FloatHeight, messenger.z) * CFrame.Angles(0, math.pi, 0))
+	model.Parent = folder
+	table.insert(messengers, messenger)
+end
+
+local function onReachedStage(messenger: Messenger)
+	removeMessenger(messenger)
+	local damage = Config.LiveGauge.Damage[messenger.kind] or 0
+	PhaseService:damageLiveGauge(damage)
+	for _, player in Players:GetPlayers() do
+		Analytics.log(player, "live_gauge_damaged", PhaseService:getLiveGauge(), { messenger.kind })
+	end
+	vanish(messenger)
+end
+
+local function clearAll()
+	for _, messenger in table.clone(messengers) do
+		removeMessenger(messenger)
+		vanish(messenger)
+	end
+end
+
+local function getNightDuration(): number
+	if RunService:IsStudio() and Config.Debug.FastPhases then
+		return Config.Debug.FastNight
+	end
+	return Config.Phase.NightDuration
+end
+
+local function runNight(night: number)
+	local smallCount, speedMul = MessengerService.getNightPlan(night)
+	local count = math.max(1, math.floor(smallCount * getPlayerScale() + 0.5))
+	local window = getNightDuration() * Config.Messenger.SpawnWindowRatio
+	local interval = window / count
+	for _ = 1, count do
+		if PhaseService:getPhase() ~= "night" then
+			return
+		end
+		spawnMessenger("small", speedMul)
+		task.wait(interval)
+	end
+end
+
+local function onPhaseChanged(phase: string, night: number)
+	if phase == "night" then
+		for _, player in Players:GetPlayers() do
+			player:SetAttribute("RepelledCount", 0)
+		end
+		task.spawn(runNight, night)
+	else
+		-- 朝になったら、残っている使いは月へ帰る（ゲージは減らさない）
+		clearAll()
+	end
+end
+
+local function step(deltaTime: number)
+	for _, messenger in table.clone(messengers) do
+		if messenger.isAlive then
+			messenger.z -= messenger.speed * deltaTime
+			if messenger.z <= Config.Messenger.StageZ then
+				onReachedStage(messenger)
+			else
+				local bob = math.sin(os.clock() * 2 + messenger.laneX) * 0.4
+				messenger.model:PivotTo(
+					CFrame.new(messenger.laneX, Config.Messenger.FloatHeight + bob, messenger.z)
+						* CFrame.Angles(0, math.pi, 0)
+				)
+			end
+		end
+	end
+end
+
+function MessengerService:Init()
+	folder = Instance.new("Folder")
+	folder.Name = "Messengers"
+	folder.Parent = workspace
+end
+
+function MessengerService:Start()
+	local map = workspace:WaitForChild("Map")
+	for index = 1, Config.Messenger.LaneCount do
+		local lane = map:WaitForChild(`Lane{index}`, 10)
+		if lane and lane:IsA("BasePart") then
+			table.insert(laneXs, lane.Position.X)
+		else
+			warn(`[MessengerService] Map.Lane{index} が見つかりません`)
+		end
+	end
+	if #laneXs == 0 then
+		table.insert(laneXs, 0)
+	end
+	PhaseService.phaseChanged:Connect(onPhaseChanged)
+	RunService.Heartbeat:Connect(step)
+end
+
+return MessengerService
