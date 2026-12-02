@@ -30,6 +30,7 @@ Config.Light = {
 	SpawnPointCount = 8,
 	SpawnInterval = 3, -- 秒ごとに1つ湧く（湧き場所ごと）
 	MaxOrbsPerSpawn = 2, -- 1か所に同時に浮かぶ光の数の上限
+	HintCooldownSeconds = 3, -- 集光器で納められないときの案内を出す間隔
 	CarryLimit = 5,
 	CarryLimitPassBonus = 2, -- ゲームパス「光を運ぶ量＋2」
 	BuffPer = 100, -- 光100個ごとに

@@ -1,7 +1,8 @@
 --!strict
 -- 応援の光（試作の指示書 v1「③光を集めて運ぶ」／ docs/PR_PLAN.md ②）。
 -- 昼：湧き場所（Workspace.Map.LightSpawn1〜8）に光が湧く。触れると拾う（一度に持てる数まで）。
---     集光器（Workspace.Map.Collector）に触れると、持っている光を全部納める。
+--     集光器（Workspace.Map.Collector）か、その手前の受付エリア（CollectorZone）に触れると、持っている光を全部納める。
+--     光を持っていない・昼ではないときは、案内のお知らせを出す。
 -- 夜の始まり：納めた光の合計から「ライブの光」の強さ（全員の攻撃力ボーナス）を決める。
 -- 次の昼の始まり：納めた光・持っている光・ライブの光をリセットする。
 -- 状態は属性で公開する：
@@ -35,6 +36,7 @@ local spawnPoints: { BasePart } = {}
 local orbsBySpawn: { [BasePart]: { BasePart } } = {}
 local storedLight = 0
 local hasCarryPass: { [Player]: boolean } = {}
+local lastHintTime: { [Player]: number } = {}
 
 local function getCarried(player: Player): number
 	return (player:GetAttribute("CarriedLight") :: number?) or 0
@@ -121,12 +123,24 @@ local function spawnOrb(spawnPoint: BasePart)
 	end)
 end
 
+-- 納められないときの案内（続けて出すぎないよう、プレイヤーごとに間隔を空ける）
+local function sendHint(player: Player, text: string)
+	local now = os.clock()
+	if now - (lastHintTime[player] or 0) < Config.Light.HintCooldownSeconds then
+		return
+	end
+	lastHintTime[player] = now
+	Notice.send(player, text)
+end
+
 local function onCollectorStepped(player: Player)
 	if PhaseService:getPhase() ~= "day" then
+		sendHint(player, "光を納められるのは昼のあいだだけ！")
 		return
 	end
 	local carried = getCarried(player)
 	if carried <= 0 then
+		sendHint(player, "街に浮かぶ光を拾ってから来よう！")
 		return
 	end
 	player:SetAttribute("CarriedLight", 0)
@@ -199,11 +213,17 @@ function CheerLightService:Start()
 			warn(`[CheerLightService] Map.LightSpawn{index} が見つかりません`)
 		end
 	end
-	local collector = map:WaitForChild("Collector", 10)
-	if collector and collector:IsA("BasePart") then
-		PadTouch.connect(collector, onCollectorStepped)
-	else
-		warn("[CheerLightService] Map.Collector が見つかりません")
+	-- 集光器そのものと、その手前の地面の受付エリア（CollectorZone）のどちらに触れても納められる
+	local isConnected = false
+	for _, name in { "Collector", "CollectorZone" } do
+		local part = map:WaitForChild(name, 10)
+		if part and part:IsA("BasePart") then
+			PadTouch.connect(part, onCollectorStepped)
+			isConnected = true
+		end
+	end
+	if not isConnected then
+		warn("[CheerLightService] Map.Collector / Map.CollectorZone が見つかりません")
 	end
 
 	Players.PlayerAdded:Connect(setUpPlayer)
@@ -212,6 +232,7 @@ function CheerLightService:Start()
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		hasCarryPass[player] = nil
+		lastHintTime[player] = nil
 	end)
 
 	PhaseService.phaseChanged:Connect(onPhaseChanged)
