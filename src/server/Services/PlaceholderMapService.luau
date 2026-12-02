@@ -62,6 +62,28 @@ function PlaceholderMapService:Init()
 	collector.Shape = Enum.PartType.Cylinder
 	collector.Orientation = Vector3.new(0, 0, 90)
 
+	-- 集光器の手前の受付エリア（光る床）。ここに乗れば、ステージに上がらなくても光を納められる
+	local zone = makePart(
+		map,
+		"CollectorZone",
+		Vector3.new(16, 0.4, 8),
+		Vector3.new(0, 0.2, -57),
+		Color3.fromRGB(95, 227, 255),
+		Enum.Material.Neon
+	)
+	zone.Transparency = 0.3
+
+	-- ステージへの階段（3段）
+	for step = 1, 3 do
+		makePart(
+			map,
+			`StageStep{step}`,
+			Vector3.new(12, step * 1.3, 2),
+			Vector3.new(0, step * 0.65, -70 + (3 - step) * 2 + 2),
+			Color3.fromRGB(74, 61, 153)
+		)
+	end
+
 	for index, x in { -60, 0, 60 } do
 		local lane = makePart(
 			map,
