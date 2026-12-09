@@ -1,7 +1,7 @@
 --!strict
 -- 成長と経済（試作の指示書 v1「⑦経済とショップ」／ docs/PR_PLAN.md ⑤）。
 -- - 夜を越えた朝に、ふじゅ～を配る（GDD「4. 経済設計」の表＋8夜目以降の計算式＋貢献ボーナス）
--- - ショップ（ステージ横の屋台 Workspace.Map.ShopStall）：武器を買う／武器を強化する（Lv1〜5）／ステージを強化する
+-- - ショップ（画面右のショップボタンで開く。ShopController）：武器を買う／武器を強化する（Lv1〜5）／ステージを強化する
 -- - データ保存（PlayerData）：ふじゅ～・持っている武器と強化Lv・ステージ強化・自己ベスト（最高到達夜）
 -- 状態はプレイヤーの属性で公開する（クライアントのHUD・ショップが読む）：
 --   Fujyu、WeaponLv_<武器>（0 = 持っていない）、Stage_<強化>（持っているか）、BestNight、IsDataLoaded
@@ -273,16 +273,13 @@ function ProgressService:Start()
 	store.start()
 
 	Remotes.getEvent(Remotes.REQUEST_PURCHASE).OnServerEvent:Connect(onRequestPurchase)
+	-- マップに屋台（Map.ShopStall）を置いたときは、乗っても開けるようにする（仮マップには置かない）
 	local openShop = Remotes.getEvent(Remotes.OPEN_SHOP)
-
-	local map = workspace:WaitForChild("Map")
-	local stall = map:WaitForChild("ShopStall", 10)
+	local stall = workspace:WaitForChild("Map"):FindFirstChild("ShopStall")
 	if stall and stall:IsA("BasePart") then
 		PadTouch.connect(stall, function(player: Player)
 			openShop:FireClient(player)
 		end)
-	else
-		warn("[ProgressService] Map.ShopStall が見つかりません")
 	end
 
 	PhaseService.phaseChanged:Connect(function(phase: string, night: number)

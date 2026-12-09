@@ -1,6 +1,6 @@
 --!strict
 -- ランキング板（試作の指示書 v1「⑨画面」のランキング板／ docs/PR_PLAN.md ⑤）。
--- ステージ横の板（Workspace.Map.RankingBoard）に、最高到達夜を2列で出す：
+-- マップの隅の板（Workspace.Map.RankingBoard）に、最高到達夜を2列で出す：
 --   左：このサーバーにいる人（プレイヤーの属性 BestNight）
 --   右：全体の上位（OrderedDataStore。Config.Ranking.RefreshSeconds ごとに読み直す）
 -- 自己ベストが更新されたら ProgressService が RankingService.submit() を呼ぶ。書き込みはまとめて間隔を空けて行う。
@@ -115,7 +115,7 @@ end
 local function buildBoard(board: BasePart)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "RankingGui"
-	gui.Face = Enum.NormalId.Back -- 街の側（+Z）を向く面
+	gui.Face = Enum.NormalId.Back -- マップの中央を向く面（PlaceholderMapService で向きを合わせている）
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 50
 	gui.Parent = board

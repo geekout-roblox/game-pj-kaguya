@@ -2,7 +2,7 @@
 -- 仮のマップ（確認用）。本物のマップを world/ に置いたら、このファイルは消す。
 -- Workspace に "Map" がすでにあれば何もしない。
 -- 他のサービスは Workspace.Map の中の名前（map_stage_01 / Collector / CollectorZone / LightSpawn1〜8 /
--- ShopStall / RankingBoard）で場所を見つける。
+-- RankingBoard）で場所を見つける。
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -85,22 +85,11 @@ function PlaceholderMapService:Init()
 		)
 	end
 
-	-- ステージ横の屋台（乗るとショップが開く）
-	local stall = makePart(
-		map,
-		"ShopStall",
-		Vector3.new(10, 0.4, 10),
-		Vector3.new(30, 0.2, -62),
-		Color3.fromRGB(255, 211, 107),
-		Enum.Material.Neon
-	)
-	stall.Transparency = 0.3
-	local roof =
-		makePart(map, "ShopStallRoof", Vector3.new(12, 1, 12), Vector3.new(30, 9, -62), Color3.fromRGB(255, 122, 200))
-	roof.CanCollide = false
-
-	-- ステージ横のランキング板（文字は RankingService が出す）
-	makePart(map, "RankingBoard", Vector3.new(16, 12, 1), Vector3.new(-30, 7, -62), Color3.fromRGB(30, 22, 70))
+	-- ランキング板：遊ぶ場所のじゃまにならないよう、マップの奥の左隅に置き、中央へ向ける
+	local board =
+		makePart(map, "RankingBoard", Vector3.new(16, 12, 1), Vector3.new(0, 0, 0), Color3.fromRGB(30, 22, 70))
+	local boardPosition = Vector3.new(-100, 7, -100)
+	board.CFrame = CFrame.lookAt(boardPosition, Vector3.new(0, 7, 0)) * CFrame.Angles(0, math.pi, 0)
 
 	for index = 1, Config.Light.SpawnPointCount do
 		local angle = (index / Config.Light.SpawnPointCount) * math.pi * 2
