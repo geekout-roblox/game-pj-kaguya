@@ -1,6 +1,6 @@
 --!strict
 -- ショップ画面（試作の指示書 v1「⑦経済とショップ」「⑨画面」／ docs/PR_PLAN.md ⑤）。
--- ステージ横の屋台に乗ると開く（サーバーから OpenShop）。タブは「武器／強化／ステージ強化／課金」。
+-- 画面右のショップボタンで開く／閉じる（マップに屋台を置いたときは、乗っても開く：サーバーから OpenShop）。タブは「武器／強化／ステージ強化／課金」。
 -- 表示はプレイヤーの属性（Fujyu・WeaponLv_<武器>・Stage_<強化>）から作る。買うボタンはサーバーにお願いするだけで、
 -- 値段・残高・持ち物の確認はサーバー（ProgressService）が行う。
 -- スマホで押しやすいよう、ボタンは大きめ・画面の大きさに合わせて伸び縮みする。
@@ -185,6 +185,50 @@ local function close()
 	gui.Enabled = false
 end
 
+local function toggle()
+	if gui.Enabled then
+		close()
+	else
+		open()
+	end
+end
+
+-- 画面右のショップボタン（スマホで指が届く位置・大きさ）
+local function buildOpenButton()
+	local buttonGui = Instance.new("ScreenGui")
+	buttonGui.Name = "ShopButton"
+	buttonGui.ResetOnSpawn = false
+
+	local button = Instance.new("TextButton")
+	button.Name = "OpenShop"
+	button.AnchorPoint = Vector2.new(1, 0.5)
+	button.Position = UDim2.new(1, -16, 0.45, 0)
+	button.Size = UDim2.fromOffset(84, 84)
+	button.BackgroundColor3 = COLOR_BG
+	button.BackgroundTransparency = 0.1
+	button.TextColor3 = COLOR_TEXT
+	button.TextScaled = true
+	button.Font = Enum.Font.GothamBlack
+	button.Text = "🏮\nショップ"
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = button
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = COLOR_BUY
+	stroke.Thickness = 3
+	stroke.Parent = button
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 10)
+	padding.PaddingBottom = UDim.new(0, 10)
+	padding.PaddingLeft = UDim.new(0, 8)
+	padding.PaddingRight = UDim.new(0, 8)
+	padding.Parent = button
+	button.Activated:Connect(toggle)
+	button.Parent = buttonGui
+
+	buttonGui.Parent = player:WaitForChild("PlayerGui")
+end
+
 local function build()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "Shop"
@@ -278,6 +322,7 @@ end
 
 function ShopController:Init()
 	build()
+	buildOpenButton()
 end
 
 function ShopController:Start()
