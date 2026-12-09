@@ -9,7 +9,8 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 
-local PHASE_LABELS: { [string]: string } = { day = "昼", night = "夜", morning = "朝" }
+local PHASE_LABELS: { [string]: string } =
+	{ day = "昼", night = "夜", morning = "朝", gameover = "ゲームオーバー" }
 
 local HudController = {}
 

@@ -192,6 +192,11 @@ local function checkCarryPass(player: Player)
 	end
 end
 
+-- ゲームパスを買った直後に呼ぶ（MonetizationService）
+function CheerLightService.refreshCarryPass(player: Player)
+	checkCarryPass(player)
+end
+
 local function setUpPlayer(player: Player)
 	player:SetAttribute("CarriedLight", 0)
 	player:SetAttribute("DeliveredLight", 0)

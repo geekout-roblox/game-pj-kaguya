@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Analytics = require(script.Parent.Parent.Analytics)
 local Notice = require(script.Parent.Parent.Notice)
 local PadTouch = require(script.Parent.Parent.PadTouch)
 local PlayerData = require(script.Parent.Parent.PlayerData)
@@ -34,11 +35,14 @@ local store = PlayerData.new({
 			weapons = { neon_sword = 1 }, -- 武器 → 強化Lv（初期装備はネオンソード Lv1）
 			stage = {}, -- ステージ強化 → true
 			bestNight = 0, -- 越えた夜の最高記録
+			receipts = {}, -- 処理済みの課金（ProcessReceipt の PurchaseId）
+			reviveTickets = 0, -- 間に合わなかった「復活」の持ち越し
 		}
 	end,
 })
 
 local lastRequest: { [Player]: number } = {}
+local joinedAt: { [Player]: number } = {}
 
 -- 夜の報酬にかける倍率（PR⑥でゲームパス「ふじゅ～2倍」を差し込む）
 local rewardMultiplier: (Player) -> number = function()
@@ -53,6 +57,7 @@ end
 local function publish(player: Player, data: { [string]: any })
 	player:SetAttribute("Fujyu", data.fujyu)
 	player:SetAttribute("BestNight", data.bestNight)
+	player:SetAttribute("ReviveTickets", data.reviveTickets)
 	for _, weaponKey in Config.WeaponOrder do
 		player:SetAttribute(`WeaponLv_{weaponKey}`, data.weapons[weaponKey] or 0)
 	end
@@ -100,7 +105,27 @@ function ProgressService.addFujyu(player: Player, amount: number): boolean
 	return isUpdated
 end
 
-local function spend(player: Player, price: number, change: ({ [string]: any }) -> ()): boolean
+-- 課金の付与（MonetizationService の ProcessReceipt から使う）。"granted" / "pending"
+function ProgressService.grantOnce(player: Player, receiptId: string, change: ({ [string]: any }) -> ()): string
+	local result = store.grantOnce(player, receiptId, change)
+	local data = store.get(player)
+	if data then
+		publish(player, data)
+	end
+	return result
+end
+
+-- 持ち物を使う・書き換える（復活券など）。読み込み前なら false
+function ProgressService.useItem(player: Player, change: ({ [string]: any }) -> ()): boolean
+	local isUpdated = store.update(player, change)
+	local data = store.get(player)
+	if data then
+		publish(player, data)
+	end
+	return isUpdated
+end
+
+local function spend(player: Player, price: number, item: string, change: ({ [string]: any }) -> ()): boolean
 	local data = store.get(player)
 	if data == nil then
 		Notice.send(player, "データを読み込み中…少し待ってね")
@@ -115,6 +140,7 @@ local function spend(player: Player, price: number, change: ({ [string]: any }) 
 		change(d)
 	end)
 	publish(player, data)
+	Analytics.log(player, "shop_purchase", price, { item })
 	return true
 end
 
@@ -134,7 +160,7 @@ local function buyWeapon(player: Player, weaponKey: string)
 	if stats == nil or Weapons.getLevel(player, weaponKey) > 0 then
 		return
 	end
-	if spend(player, stats.price, function(data)
+	if spend(player, stats.price, `weapon_{weaponKey}`, function(data)
 		data.weapons[weaponKey] = 1
 	end) then
 		Weapons.giveNow(player, weaponKey)
@@ -148,9 +174,11 @@ local function upgradeWeapon(player: Player, weaponKey: string)
 		return
 	end
 	local price = Config.UpgradePrices[level]
-	if spend(player, price, function(data)
-		data.weapons[weaponKey] = level + 1
-	end) then
+	if
+		spend(player, price, `upgrade_{weaponKey}_lv{level + 1}`, function(data)
+			data.weapons[weaponKey] = level + 1
+		end)
+	then
 		Notice.send(player, `{Config.WeaponNames[weaponKey]}が Lv{level + 1} になった！`)
 	end
 end
@@ -161,7 +189,7 @@ local function buyStageUpgrade(player: Player, upgradeKey: string)
 	if upgrade == nil or (data and data.stage[upgradeKey]) then
 		return
 	end
-	if spend(player, upgrade.price, function(d)
+	if spend(player, upgrade.price, `stage_{upgradeKey}`, function(d)
 		d.stage[upgradeKey] = true
 	end) then
 		applyStageUpgrades()
@@ -225,6 +253,8 @@ local function onMorning(night: number)
 end
 
 local function onLoaded(player: Player, data: { [string]: any })
+	local isFirst = data.bestNight == 0 and data.fujyu == 0
+	Analytics.log(player, "session_start", 1, { if isFirst then "first" else "returning" })
 	publish(player, data)
 	player:SetAttribute("IsDataLoaded", true)
 	for _, weaponKey in Config.WeaponOrder do
@@ -260,7 +290,17 @@ function ProgressService:Start()
 			onMorning(night)
 		end
 	end)
+	Players.PlayerAdded:Connect(function(player: Player)
+		joinedAt[player] = os.clock()
+	end)
+	for _, player in Players:GetPlayers() do
+		joinedAt[player] = os.clock()
+	end
 	Players.PlayerRemoving:Connect(function(player: Player)
+		-- 遊んだ時間（秒）と、抜けたときの夜
+		local seconds = math.floor(os.clock() - (joinedAt[player] or os.clock()))
+		Analytics.log(player, "session_end", seconds, { tostring(PhaseService:getNight()) })
+		joinedAt[player] = nil
 		lastRequest[player] = nil
 		-- 抜けた人のステージ強化は外す（PlayerData の片付けより後に見直す）
 		task.defer(applyStageUpgrades)

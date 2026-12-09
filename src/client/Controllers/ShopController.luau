@@ -3,12 +3,15 @@
 -- ステージ横の屋台に乗ると開く（サーバーから OpenShop）。タブは「武器／強化／ステージ強化／課金」。
 -- 表示はプレイヤーの属性（Fujyu・WeaponLv_<武器>・Stage_<強化>）から作る。買うボタンはサーバーにお願いするだけで、
 -- 値段・残高・持ち物の確認はサーバー（ProgressService）が行う。
+-- 「課金」タブは Robux の購入画面を出すだけ。付与はサーバー（MonetizationService）が行う。
 -- スマホで押しやすいよう、ボタンは大きめ・画面の大きさに合わせて伸び縮みする。
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 type Tab = "weapon" | "upgrade" | "stage" | "robux"
@@ -103,12 +106,35 @@ local function buildRows(tab: Tab): { Row }
 			})
 		end
 	else
-		table.insert(rows, {
-			title = "Robux の商品",
-			detail = "準備中（PR⑥で入ります）",
-			buttonText = "準備中",
-			isEnabled = false,
-		})
+		for _, entry in Products.ShopOrder do
+			if entry.kind == "pass" then
+				local pass = Products.GamePasses[entry.key]
+				local isOwned = player:GetAttribute(`Pass_{entry.key}`) == true
+				table.insert(rows, {
+					title = pass.name,
+					detail = if isOwned then "持っている" else pass.detail,
+					buttonText = if pass.id == 0
+						then "準備中"
+						elseif isOwned then "持っている"
+						else `R$ {pass.robux}`,
+					isEnabled = pass.id ~= 0 and not isOwned,
+					onPress = function()
+						MarketplaceService:PromptGamePassPurchase(player, pass.id)
+					end,
+				})
+			else
+				local product = Products.DevProducts[entry.key]
+				table.insert(rows, {
+					title = product.name,
+					detail = product.detail,
+					buttonText = if product.id == 0 then "準備中" else `R$ {product.robux}`,
+					isEnabled = product.id ~= 0,
+					onPress = function()
+						MarketplaceService:PromptProductPurchase(player, product.id)
+					end,
+				})
+			end
+		end
 	end
 	return rows
 end
@@ -285,7 +311,12 @@ function ShopController:Start()
 	Remotes.getEvent(Remotes.OPEN_SHOP).OnClientEvent:Connect(open)
 	-- 残高や持ち物が変わったら表示を作り直す
 	player.AttributeChanged:Connect(function(name: string)
-		if name == "Fujyu" or string.find(name, "^WeaponLv_") or string.find(name, "^Stage_") then
+		if
+			name == "Fujyu"
+			or string.find(name, "^WeaponLv_")
+			or string.find(name, "^Stage_")
+			or string.find(name, "^Pass_")
+		then
 			refresh()
 		end
 	end)
