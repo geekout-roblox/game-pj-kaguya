@@ -45,7 +45,7 @@ local lastRequest: { [Player]: number } = {}
 local joinedAt: { [Player]: number } = {}
 
 -- 夜の報酬にかける倍率（PR⑥でゲームパス「ふじゅ～2倍」を差し込む）
-local rewardMultiplier: (Player) -> number = function()
+local rewardMultiplier: (Player) -> number = function(_player: Player)
 	return 1
 end
 
