@@ -1,6 +1,6 @@
 --!strict
 -- 仮のHUD：何夜目（満月）、昼/夜/朝、残り時間、ライブゲージ。
--- 2行目：持っている光／持てる数、みんなで納めた光、ライブの光（攻撃力ボーナス）。
+-- 2行目：持っている光／持てる数、みんなで納めた光、ライブの光（攻撃力ボーナス）、ふじゅ～、自己ベスト。
 -- 状態は ReplicatedStorage の属性から読む（PhaseService が書く）。
 
 local Players = game:GetService("Players")
@@ -34,8 +34,8 @@ function HudController:Init()
 
 	lightLabel = label:Clone()
 	lightLabel.Name = "LightLabel"
-	lightLabel.Size = UDim2.fromOffset(340, 32)
-	lightLabel.Position = UDim2.new(0.5, -170, 0, 64)
+	lightLabel.Size = UDim2.fromOffset(420, 32)
+	lightLabel.Position = UDim2.new(0.5, -210, 0, 64)
 	lightLabel.TextColor3 = Color3.fromRGB(255, 211, 107)
 	lightLabel.Parent = gui
 
@@ -51,12 +51,13 @@ function HudController:Start()
 		local isBossNight = ReplicatedStorage:GetAttribute("IsBossNight") == true
 		local remain = math.max(0, math.ceil(endsAt - workspace:GetServerTimeNow()))
 		label.Text = string.format(
-			"%d夜目%s  %s 残り%d秒  ライブ %d  サビ %d%%",
+			"%d夜目%s  %s 残り%d秒  ライブ %d/%d  サビ %d%%",
 			night,
 			if isBossNight then " 満月" else "",
 			PHASE_LABELS[phase] or tostring(phase),
 			remain,
 			gauge,
+			ReplicatedStorage:GetAttribute("LiveGaugeMax") or Config.LiveGauge.Max,
 			math.floor(
 				((ReplicatedStorage:GetAttribute("SabiGauge") or 0) :: number) / Config.LiveGauge.SabiMax * 100 + 0.5
 			)
@@ -68,11 +69,13 @@ function HudController:Start()
 		local stored = ReplicatedStorage:GetAttribute("StoredLight") or 0
 		local buff = ReplicatedStorage:GetAttribute("LightBuff") or 0
 		lightLabel.Text = string.format(
-			"光 %d/%d  みんなで %d個  ライブの光 +%d%%",
+			"光 %d/%d  みんなで %d個  ライブの光 +%d%%  ふじゅ～ %d  ベスト %d夜",
 			carried,
 			carryLimit,
 			stored,
-			math.floor((buff :: number) * 100 + 0.5)
+			math.floor((buff :: number) * 100 + 0.5),
+			player:GetAttribute("Fujyu") or 0,
+			player:GetAttribute("BestNight") or 0
 		)
 	end)
 end

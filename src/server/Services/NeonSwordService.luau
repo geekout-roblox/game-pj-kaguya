@@ -2,13 +2,14 @@
 -- ネオンソード（試作の指示書 v1「⑥武器3つ」の初期装備／ docs/PR_PLAN.md ③）。
 -- 全員がスポーン時にネオンソード（Tool）を持つ。タップ・クリックで振ると、前方の近くにいる月の使いに当たる。
 -- 当たり判定・ダメージはサーバーで行う（Tool.Activated はサーバーでも受け取れるので RemoteEvent は使わない）。
--- ダメージ = Config.Weapons.neon_sword.damage ×（1 + ライブの光）。強化（Lv）は PR⑤。
+-- ダメージ = Config.Weapons.neon_sword.damage ×（1 + ライブの光）×（強化Lvの倍率）。
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Weapons = require(script.Parent.Parent.Weapons)
 local MessengerService = require(script.Parent.MessengerService)
 
 local TOOL_NAME = "weapon_neon_sword"
@@ -18,9 +19,8 @@ local NeonSwordService = {}
 
 local lastSwing: { [Player]: number } = {}
 
-local function getDamage(): number
-	local buff = (ReplicatedStorage:GetAttribute("LightBuff") :: number?) or 0
-	return Config.Weapons.neon_sword.damage * (1 + buff)
+local function getDamage(player: Player): number
+	return Config.Weapons.neon_sword.damage * Weapons.getDamageMultiplier(player, "neon_sword")
 end
 
 -- 振ったときの光の弧（見た目だけ）
@@ -61,7 +61,7 @@ local function onActivated(player: Player)
 	local origin = rootPart.Position
 	local forward = rootPart.CFrame.LookVector
 	local range = Config.Weapons.neon_sword.range
-	local damage = getDamage()
+	local damage = getDamage(player)
 	for _, messenger in MessengerService.getAlive() do
 		local offset = messenger.root.Position - origin
 		local flat = Vector3.new(offset.X, 0, offset.Z)

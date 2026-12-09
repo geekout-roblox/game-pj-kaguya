@@ -3,7 +3,7 @@
 -- 振る（タップ・クリック）と、向いている方向のいちばん近い月の使いに泡を飛ばす。
 -- 持っている光を1個使って撃つ。光がないときは弱い泡（Config.Weapons.bubble_gun.noLightMul）。
 -- 狙い・当たり・ダメージはすべてサーバーで決める（Tool.Activated をサーバーで受ける）。
--- ショップ（PR⑤）ができるまでは Config.Debug.GiveAllWeapons で全員に配る。
+-- ショップで買った人がスポーン時に持つ（強化Lvで攻撃力が上がる）。
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -83,7 +83,9 @@ local function onActivated(player: Player)
 	if isStrong then
 		player:SetAttribute("CarriedLight", carried - 1)
 	end
-	local damage = stats.damage * Weapons.getDamageMultiplier() * (if isStrong then 1 else stats.noLightMul)
+	local damage = stats.damage
+		* Weapons.getDamageMultiplier(player, "bubble_gun")
+		* (if isStrong then 1 else stats.noLightMul)
 
 	local from = root.Position + root.CFrame.LookVector * 2 + Vector3.new(0, 1, 0)
 	local target = findTarget(root)
@@ -131,9 +133,9 @@ local function buildTool(player: Player): Tool
 end
 
 function BubbleGunService:Start()
-	-- PR⑤ ではショップで買った人だけに配る（canHave を差し替える）
-	Weapons.giveOnSpawn(TOOL_NAME, buildTool, function()
-		return Config.Debug.GiveAllWeapons
+	-- ショップで買った人だけに配る
+	Weapons.giveOnSpawn(TOOL_NAME, buildTool, function(player: Player)
+		return Weapons.owns(player, "bubble_gun")
 	end)
 	game:GetService("Players").PlayerRemoving:Connect(function(player: Player)
 		lastShot[player] = nil

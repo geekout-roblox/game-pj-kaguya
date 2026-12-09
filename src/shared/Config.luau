@@ -21,7 +21,7 @@ Config.Debug = {
 	FastMorning = 5,
 	LogAnalyticsErrors = true, -- 分析イベントを送れなかったときに出力に出す
 	StartNight = 1, -- 何夜目から始めるか（Studio だけ。例：4 で提灯持ち、7 で満月ボスをすぐ確認できる）
-	GiveAllWeapons = true, -- ショップ（PR⑤）ができるまで、全員に3つの武器を持たせる
+	GiveAllWeapons = false, -- true にすると Studio だけ、買っていなくても全員が3つの武器を持つ
 }
 
 -- 乗って使う場所（集光器など）が続けて反応しないための間隔（秒）
@@ -109,13 +109,38 @@ Config.Weapons = {
 	-- 夜のあいだだけ置ける。音の波で近くの使いにダメージを与え、少し押し返す
 	speaker = { price = 250, damage = 4, cooldown = 1.0, radius = 14, perPlayer = 1, pushBack = 3 },
 }
+-- ショップでの表示名と並び順
+Config.WeaponOrder = { "neon_sword", "bubble_gun", "speaker" }
+Config.WeaponNames = { neon_sword = "ネオンソード", bubble_gun = "バブルガン", speaker = "スピーカー" }
+Config.MaxWeaponLevel = 5
 Config.UpgradePrices = { 100, 200, 350, 500 } -- Lv2〜Lv5
-Config.UpgradeDamageStep = 0.2
+Config.UpgradeDamageStep = 0.2 -- Lv が1上がるごとに攻撃力 +20%
 
+-- ステージ強化。サーバーに1人でも持っている人がいれば、全員に効く（重ねがけはしない）
+Config.StageUpgradeOrder = { "live_gauge_max", "collector_capacity" }
 Config.StageUpgrades = {
-	live_gauge_max = { price = 200, bonus = 0.2 },
-	collector_capacity = { price = 150, bonus = 0.2 },
+	-- ライブゲージの最大値 +20%（100 → 120）
+	live_gauge_max = { price = 200, bonus = 0.2, name = "ライブゲージ最大値＋20%" },
+	-- 集光器の容量 +20%：ライブの光の上限を +20% 広げる（+50% → +60%）。解釈は仮（PRで確認）
+	collector_capacity = { price = 150, bonus = 0.2, name = "集光器の容量＋20%" },
 }
+
+-- データ保存（DataStore）。データの形を変えたら Version を上げ、変換処理を書く
+Config.Save = {
+	StoreName = "PlayerData_v1",
+	Version = 1,
+	AutosaveSeconds = 60,
+}
+
+-- ランキング板
+Config.Ranking = {
+	StoreName = "BestNight_v1", -- 全体ランキング（OrderedDataStore）
+	TopCount = 10,
+	RefreshSeconds = 60,
+}
+
+-- ショップ（屋台）
+Config.ShopRequestCooldown = 0.3 -- 購入のお願いを受け付ける間隔（秒）
 
 -- 課金商品のIDと価格の目安は Products.luau
 

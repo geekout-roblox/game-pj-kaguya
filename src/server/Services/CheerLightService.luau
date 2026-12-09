@@ -50,10 +50,16 @@ local function getCarryLimit(player: Player): number
 	return limit
 end
 
--- 光100個ごとに +10%、最大 +50%（Config.Light）
+-- 光100個ごとに +10%、最大 +50%（Config.Light）。集光器の容量（ステージ強化）で上限が広がる
+local buffMaxBonus = 0
+
+function CheerLightService.setBuffMaxBonus(bonus: number)
+	buffMaxBonus = math.max(0, bonus)
+end
+
 function CheerLightService.getBuff(stored: number): number
 	local steps = math.floor(stored / Config.Light.BuffPer)
-	return math.min(Config.Light.BuffMax, steps * Config.Light.BuffStep)
+	return math.min(Config.Light.BuffMax * (1 + buffMaxBonus), steps * Config.Light.BuffStep)
 end
 
 function CheerLightService.getStoredLight(): number
