@@ -1,5 +1,7 @@
 --!strict
 -- 昼・夜・朝の切り替え（終わりなし）。7夜ごとに満月の夜。
+-- 夜にライブゲージが0になると「ゲームオーバー」（gameover）。課金「復活」が有効なら Config.Revive.WindowSeconds 待ち、
+-- そのあいだに誰かが復活を買えば、ライブゲージ半分でその夜をやり直す（同じ回に1回まで）。買われなければ1夜目へ。
 -- 状態は ReplicatedStorage の属性（Phase / Night / PhaseEndsAt / LiveGauge / IsBossNight）に置き、クライアントが読む。
 -- 他のサービスは PhaseService.phaseChanged を購読し、ライブゲージは PhaseService:damageLiveGauge() で減らす。
 
@@ -8,10 +10,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Analytics = require(script.Parent.Parent.Analytics)
 local Notice = require(script.Parent.Parent.Notice)
 
-export type Phase = "day" | "night" | "morning"
+export type Phase = "day" | "night" | "morning" | "gameover"
 
 local PhaseService = {}
 
@@ -23,6 +27,9 @@ local currentPhase: Phase = "day"
 local currentNight = 1
 local liveGaugeMax = Config.LiveGauge.Max
 local liveGauge = liveGaugeMax
+
+local isReviveUsed = false -- この回（1夜目からの挑戦）で復活を使ったか
+local isRevived = false -- ゲームオーバーの待ち時間に復活が買われたか
 
 local phaseChangedRemote: RemoteEvent
 local runFailedRemote: RemoteEvent
@@ -64,6 +71,20 @@ function PhaseService:setLiveGaugeMax(max: number)
 	ReplicatedStorage:SetAttribute("LiveGaugeMax", liveGaugeMax)
 end
 
+-- 今、復活を受け付けているか（ゲームオーバーの待ち時間で、この回にまだ使っていない）
+function PhaseService:canRevive(): boolean
+	return currentPhase == "gameover" and not isReviveUsed and not isRevived
+end
+
+-- 復活を使う（MonetizationService が購入を確かめてから呼ぶ）。受け付けたら true
+function PhaseService:revive(): boolean
+	if not PhaseService:canRevive() then
+		return false
+	end
+	isRevived = true
+	return true
+end
+
 -- 月の使いがステージに着いたときなどに呼ぶ（夜だけ有効）
 function PhaseService:damageLiveGauge(amount: number)
 	if currentPhase ~= "night" or amount <= 0 then
@@ -79,9 +100,17 @@ local function runPhase(phase: Phase, duration: number): boolean
 	setAttributes(endsAt)
 	phaseChangedRemote:FireAllClients(phase, currentNight, endsAt)
 	phaseChangedEvent:Fire(phase, currentNight)
+	if phase == "day" or phase == "night" then
+		for _, player in Players:GetPlayers() do
+			Analytics.log(player, `{phase}_start`, currentNight, { tostring(#Players:GetPlayers()) })
+		end
+	end
 	while workspace:GetServerTimeNow() < endsAt do
 		if phase == "night" and liveGauge <= 0 then
 			return false
+		end
+		if phase == "gameover" and isRevived then
+			return true
 		end
 		task.wait(0.25)
 	end
@@ -89,7 +118,9 @@ local function runPhase(phase: Phase, duration: number): boolean
 end
 
 local function resetRun()
-	runFailedRemote:FireAllClients(currentNight)
+	for _, player in Players:GetPlayers() do
+		Analytics.log(player, "run_failed", currentNight)
+	end
 	for _, player in Players:GetPlayers() do
 		Notice.send(
 			player,
@@ -98,6 +129,31 @@ local function resetRun()
 	end
 	currentNight = 1
 	liveGauge = liveGaugeMax
+	isReviveUsed = false
+end
+
+-- 負けたあと：復活を待つ。復活したら true（ライブゲージ半分でその夜をやり直す）
+local function waitForRevive(): boolean
+	isRevived = false
+	-- 商品がまだ作られていない（ID が 0）か、この回で使用済みなら待たない
+	if Products.DevProducts.REVIVE.id == 0 or isReviveUsed then
+		return false
+	end
+	runFailedRemote:FireAllClients(currentNight, true)
+	for _, player in Players:GetPlayers() do
+		Analytics.log(player, "revive_prompt_shown", currentNight)
+	end
+	runPhase("gameover", Config.Revive.WindowSeconds)
+	if not isRevived then
+		return false
+	end
+	isRevived = false
+	isReviveUsed = true
+	liveGauge = math.max(1, math.floor(liveGaugeMax * Config.Revive.GaugeRatio))
+	for _, player in Players:GetPlayers() do
+		Notice.send(player, `復活！ ライブゲージ半分で{currentNight}夜目をもう一度！`)
+	end
+	return true
 end
 
 function PhaseService:Init()
@@ -116,15 +172,26 @@ function PhaseService:Start()
 		currentNight = Config.Debug.StartNight
 	end
 
+	local isRetryNight = false
 	while true do
-		runPhase("day", dayDuration)
+		-- 復活したときは昼をとばして、同じ夜をやり直す
+		if not isRetryNight then
+			runPhase("day", dayDuration)
+		end
+		isRetryNight = false
 		local isSurvived = runPhase("night", nightDuration)
 		if isSurvived then
+			for _, player in Players:GetPlayers() do
+				Analytics.log(player, "night_cleared", currentNight)
+			end
 			runPhase("morning", morningDuration)
 			currentNight += 1
 		else
-			-- PR⑥で「復活」（課金）をここに差し込む
-			resetRun()
+			isRetryNight = waitForRevive()
+			if not isRetryNight then
+				runFailedRemote:FireAllClients(currentNight, false)
+				resetRun()
+			end
 		end
 	end
 end

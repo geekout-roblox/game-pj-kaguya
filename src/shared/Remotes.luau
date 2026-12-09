@@ -11,7 +11,7 @@ local FOLDER_NAME = "Remotes"
 local Remotes = {
 	-- サーバー → クライアント
 	PHASE_CHANGED = "PhaseChanged", -- 昼・夜・朝が変わった（段階・何夜目・終わる時刻）
-	RUN_FAILED = "RunFailed", -- ライブゲージが0になり1夜目に戻った（到達した夜）
+	RUN_FAILED = "RunFailed", -- ライブゲージが0になった（到達した夜, 復活を待っているか）。false なら1夜目に戻った
 	SHOW_NOTICE = "ShowNotice", -- 画面にお知らせを出す（文字）
 	OPEN_SHOP = "OpenShop", -- 屋台に乗ったのでショップを開く
 	-- クライアント → サーバー
