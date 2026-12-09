@@ -21,7 +21,8 @@ PhaseService.phaseChanged = phaseChangedEvent.Event
 
 local currentPhase: Phase = "day"
 local currentNight = 1
-local liveGauge = Config.LiveGauge.Max
+local liveGaugeMax = Config.LiveGauge.Max
+local liveGauge = liveGaugeMax
 
 local phaseChangedRemote: RemoteEvent
 local runFailedRemote: RemoteEvent
@@ -31,6 +32,7 @@ local function setAttributes(endsAt: number)
 	ReplicatedStorage:SetAttribute("Night", currentNight)
 	ReplicatedStorage:SetAttribute("PhaseEndsAt", endsAt)
 	ReplicatedStorage:SetAttribute("LiveGauge", liveGauge)
+	ReplicatedStorage:SetAttribute("LiveGaugeMax", liveGaugeMax)
 	ReplicatedStorage:SetAttribute("IsBossNight", PhaseService:isBossNight())
 end
 
@@ -48,6 +50,18 @@ end
 
 function PhaseService:getLiveGauge(): number
 	return liveGauge
+end
+
+-- ライブゲージの最大値を変える（ステージ強化）。増えた分は今のゲージにも足す
+function PhaseService:setLiveGaugeMax(max: number)
+	max = math.max(1, math.floor(max + 0.5))
+	if max == liveGaugeMax then
+		return
+	end
+	liveGauge = math.clamp(liveGauge + (max - liveGaugeMax), 1, max)
+	liveGaugeMax = max
+	ReplicatedStorage:SetAttribute("LiveGauge", liveGauge)
+	ReplicatedStorage:SetAttribute("LiveGaugeMax", liveGaugeMax)
 end
 
 -- 月の使いがステージに着いたときなどに呼ぶ（夜だけ有効）
@@ -83,7 +97,7 @@ local function resetRun()
 		)
 	end
 	currentNight = 1
-	liveGauge = Config.LiveGauge.Max
+	liveGauge = liveGaugeMax
 end
 
 function PhaseService:Init()
