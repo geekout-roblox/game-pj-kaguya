@@ -1,13 +1,11 @@
 --!strict
 -- 仮のマップ（確認用）。本物のマップを world/ に置いたら、このファイルは消す。
 -- Workspace に "Map" がすでにあれば何もしない。
--- 他のサービスは Workspace.Map の中の名前（map_stage_01 / Collector / CollectorZone / LightSpawn1〜8 /
--- RankingBoard）で場所を見つける。
+-- 他のサービスは Workspace.Map の中の名前（map_stage_01 / Collector / CollectorZone /
+-- RankingBoard）で場所を見つける。光は map_town_01 の上のランダムな場所に湧く。
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Config = require(ReplicatedStorage.Shared.Config)
 
 local PlaceholderMapService = {}
 
@@ -90,19 +88,6 @@ function PlaceholderMapService:Init()
 		makePart(map, "RankingBoard", Vector3.new(16, 12, 1), Vector3.new(0, 0, 0), Color3.fromRGB(30, 22, 70))
 	local boardPosition = Vector3.new(-100, 7, -100)
 	board.CFrame = CFrame.lookAt(boardPosition, Vector3.new(0, 7, 0)) * CFrame.Angles(0, math.pi, 0)
-
-	for index = 1, Config.Light.SpawnPointCount do
-		local angle = (index / Config.Light.SpawnPointCount) * math.pi * 2
-		local marker = makePart(
-			map,
-			`LightSpawn{index}`,
-			Vector3.new(3, 0.2, 3),
-			Vector3.new(math.cos(angle) * 70, 0.1, 30 + math.sin(angle) * 50),
-			Color3.fromRGB(255, 122, 200),
-			Enum.Material.Neon
-		)
-		marker.CanCollide = false
-	end
 
 	map.Parent = workspace
 end
