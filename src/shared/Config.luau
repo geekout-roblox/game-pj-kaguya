@@ -29,9 +29,12 @@ Config.PadCooldownSeconds = 0.5
 
 -- 応援の光
 Config.Light = {
-	SpawnPointCount = 8,
-	SpawnInterval = 3, -- 秒ごとに1つ湧く（湧き場所ごと）
-	MaxOrbsPerSpawn = 2, -- 1か所に同時に浮かぶ光の数の上限
+	-- 光は街（map_town_01）の中のランダムな場所に湧く（ステージのまわりには出さない）
+	SpawnInterval = 0.4, -- この秒数ごとに1つ湧く（前の「8か所×3秒ごと」とほぼ同じ量）
+	MaxOrbsOnMap = 16, -- 街に同時に浮かぶ光の数の上限
+	EdgeMargin = 10, -- 街の端からこの距離より内側に出す
+	-- 光を出さない範囲（ステージと集光器のまわり）。x・z の範囲
+	NoSpawnArea = { minX = -28, maxX = 28, minZ = -100, maxZ = -48 },
 	HintCooldownSeconds = 3, -- 集光器で納められないときの案内を出す間隔
 	CarryLimit = 5,
 	CarryLimitPassBonus = 2, -- ゲームパス「光を運ぶ量＋2」

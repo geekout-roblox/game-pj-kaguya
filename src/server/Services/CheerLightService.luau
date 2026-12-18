@@ -1,6 +1,6 @@
 --!strict
 -- 応援の光（試作の指示書 v1「③光を集めて運ぶ」／ docs/PR_PLAN.md ②）。
--- 昼：湧き場所（Workspace.Map.LightSpawn1〜8）に光が湧く。触れると拾う（一度に持てる数まで）。
+-- 昼：街（Workspace.Map.map_town_01）の中のランダムな場所に光が湧く（ステージのまわりは除く）。触れると拾う（一度に持てる数まで）。
 --     集光器（Workspace.Map.Collector）か、その手前の受付エリア（CollectorZone）に触れると、持っている光を全部納める。
 --     光を持っていない・昼ではないときは、案内のお知らせを出す。
 -- 夜の始まり：納めた光の合計から「ライブの光」の強さ（全員の攻撃力ボーナス）を決める。
@@ -32,8 +32,8 @@ local ORB_COLORS = {
 local CheerLightService = {}
 
 local orbFolder: Folder
-local spawnPoints: { BasePart } = {}
-local orbsBySpawn: { [BasePart]: { BasePart } } = {}
+local townFloor: BasePart? = nil
+local orbs: { BasePart } = {}
 local storedLight = 0
 local hasCarryPass: { [Player]: boolean } = {}
 local lastHintTime: { [Player]: number } = {}
@@ -72,16 +72,13 @@ local function setStored(amount: number)
 end
 
 local function clearOrbs()
-	for spawnPoint, orbs in orbsBySpawn do
-		for _, orb in orbs do
-			orb:Destroy()
-		end
-		orbsBySpawn[spawnPoint] = {}
+	for _, orb in orbs do
+		orb:Destroy()
 	end
+	table.clear(orbs)
 end
 
-local function removeOrb(spawnPoint: BasePart, orb: BasePart)
-	local orbs = orbsBySpawn[spawnPoint]
+local function removeOrb(orb: BasePart)
 	local index = table.find(orbs, orb)
 	if index then
 		table.remove(orbs, index)
@@ -89,7 +86,7 @@ local function removeOrb(spawnPoint: BasePart, orb: BasePart)
 	orb:Destroy()
 end
 
-local function onOrbTouched(spawnPoint: BasePart, orb: BasePart, hit: BasePart)
+local function onOrbTouched(orb: BasePart, hit: BasePart)
 	if orb.Parent == nil or PhaseService:getPhase() ~= "day" then
 		return
 	end
@@ -102,14 +99,35 @@ local function onOrbTouched(spawnPoint: BasePart, orb: BasePart, hit: BasePart)
 	if carried >= getCarryLimit(player) then
 		return
 	end
-	removeOrb(spawnPoint, orb)
+	removeOrb(orb)
 	player:SetAttribute("CarriedLight", carried + 1)
 	Analytics.log(player, "light_collected", 1)
 end
 
-local function spawnOrb(spawnPoint: BasePart)
-	local orbs = orbsBySpawn[spawnPoint]
-	if #orbs >= Config.Light.MaxOrbsPerSpawn then
+-- 街の床の上で、ステージのまわり（Config.Light.NoSpawnArea）を除いたランダムな場所
+local function pickRandomPosition(floor: BasePart): Vector3?
+	local margin = Config.Light.EdgeMargin
+	local area = Config.Light.NoSpawnArea
+	local halfX = math.max(0, floor.Size.X / 2 - margin)
+	local halfZ = math.max(0, floor.Size.Z / 2 - margin)
+	for _ = 1, 10 do
+		local x = floor.Position.X + (math.random() * 2 - 1) * halfX
+		local z = floor.Position.Z + (math.random() * 2 - 1) * halfZ
+		local isInNoSpawnArea = x >= area.minX and x <= area.maxX and z >= area.minZ and z <= area.maxZ
+		if not isInNoSpawnArea then
+			return Vector3.new(x, floor.Position.Y + floor.Size.Y / 2 + ORB_HEIGHT, z)
+		end
+	end
+	return nil
+end
+
+local function spawnOrb()
+	local floor = townFloor
+	if floor == nil or #orbs >= Config.Light.MaxOrbsOnMap then
+		return
+	end
+	local position = pickRandomPosition(floor)
+	if position == nil then
 		return
 	end
 	local orb = Instance.new("Part")
@@ -120,12 +138,11 @@ local function spawnOrb(spawnPoint: BasePart)
 	orb.Color = ORB_COLORS[math.random(1, #ORB_COLORS)]
 	orb.Anchored = true
 	orb.CanCollide = false
-	local offset = Vector3.new(math.random(-3, 3), 0, math.random(-3, 3))
-	orb.Position = spawnPoint.Position + Vector3.new(0, ORB_HEIGHT, 0) + offset
+	orb.Position = position
 	orb.Parent = orbFolder
 	table.insert(orbs, orb)
 	orb.Touched:Connect(function(hit: BasePart)
-		onOrbTouched(spawnPoint, orb, hit)
+		onOrbTouched(orb, hit)
 	end)
 end
 
@@ -215,14 +232,11 @@ end
 function CheerLightService:Start()
 	-- 仮マップ（PlaceholderMapService）や world/ のマップができるまで待つ
 	local map = workspace:WaitForChild("Map")
-	for index = 1, Config.Light.SpawnPointCount do
-		local spawnPoint = map:WaitForChild(`LightSpawn{index}`, 10)
-		if spawnPoint and spawnPoint:IsA("BasePart") then
-			table.insert(spawnPoints, spawnPoint)
-			orbsBySpawn[spawnPoint] = {}
-		else
-			warn(`[CheerLightService] Map.LightSpawn{index} が見つかりません`)
-		end
+	local floor = map:WaitForChild("map_town_01", 10)
+	if floor and floor:IsA("BasePart") then
+		townFloor = floor
+	else
+		warn("[CheerLightService] Map.map_town_01 が見つかりません")
 	end
 	-- 集光器そのものと、その手前の地面の受付エリア（CollectorZone）のどちらに触れても納められる
 	local isConnected = false
@@ -248,13 +262,11 @@ function CheerLightService:Start()
 
 	PhaseService.phaseChanged:Connect(onPhaseChanged)
 
-	-- 昼のあいだ、湧き場所ごとに一定間隔で光を湧かせる
+	-- 昼のあいだ、一定間隔で街のランダムな場所に光を湧かせる
 	while true do
 		task.wait(Config.Light.SpawnInterval)
 		if PhaseService:getPhase() == "day" then
-			for _, spawnPoint in spawnPoints do
-				spawnOrb(spawnPoint)
-			end
+			spawnOrb()
 		end
 	end
 end
