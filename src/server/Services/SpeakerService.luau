@@ -3,7 +3,7 @@
 -- 夜のあいだに振る（タップ・クリック）と、自分の前の地面にスピーカーを置く（1人1台。置き直すと前のものは消える）。
 -- 置いたスピーカーは一定間隔で音の波を出し、半径内の月の使いにダメージを与えて少し押し返す。
 -- 朝になると片付ける。判定はすべてサーバー。
--- ショップ（PR⑤）ができるまでは Config.Debug.GiveAllWeapons で全員に配る。
+-- ショップで買った人がスポーン時に持つ（強化Lvで攻撃力が上がる）。
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -88,7 +88,7 @@ local function pulse(owner: Player, speaker: Model)
 	local stats = Config.Weapons.speaker
 	local center = speaker:GetPivot().Position
 	showRing(center)
-	local damage = stats.damage * Weapons.getDamageMultiplier()
+	local damage = stats.damage * Weapons.getDamageMultiplier(owner, "speaker")
 	for _, messenger in MessengerService.getAlive() do
 		local offset = messenger.root.Position - center
 		if Vector3.new(offset.X, 0, offset.Z).Magnitude <= stats.radius then
@@ -154,8 +154,9 @@ function SpeakerService:Init()
 end
 
 function SpeakerService:Start()
-	Weapons.giveOnSpawn(TOOL_NAME, buildTool, function()
-		return Config.Debug.GiveAllWeapons
+	-- ショップで買った人だけに配る
+	Weapons.giveOnSpawn(TOOL_NAME, buildTool, function(player: Player)
+		return Weapons.owns(player, "speaker")
 	end)
 	PhaseService.phaseChanged:Connect(function(phase: string)
 		if phase ~= "night" then

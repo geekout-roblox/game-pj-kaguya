@@ -13,6 +13,9 @@ local Remotes = {
 	PHASE_CHANGED = "PhaseChanged", -- 昼・夜・朝が変わった（段階・何夜目・終わる時刻）
 	RUN_FAILED = "RunFailed", -- ライブゲージが0になり1夜目に戻った（到達した夜）
 	SHOW_NOTICE = "ShowNotice", -- 画面にお知らせを出す（文字）
+	OPEN_SHOP = "OpenShop", -- 屋台に乗ったのでショップを開く
+	-- クライアント → サーバー
+	REQUEST_PURCHASE = "RequestPurchase", -- ショップで買う（種類, 品目）。サーバーで値段・持ち物を確かめる
 }
 
 local function getFolder(): Instance
