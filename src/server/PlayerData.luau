@@ -35,6 +35,8 @@ type Entry = {
 
 local PlayerData = {}
 
+local RECEIPT_HISTORY = 100 -- 覚えておく課金の処理済みIDの数
+
 local function withRetry<T>(retries: number, action: () -> T): (boolean, T?)
 	local lastError: any = nil
 	for attempt = 1, retries do
@@ -111,10 +113,13 @@ function PlayerData.new(options: Options)
 		loadedEvent:Fire(player, entry.data)
 	end
 
-	local function save(player: Player)
+	local function save(player: Player): boolean
 		local entry = entries[player]
-		if entry == nil or not entry.canSave or not entry.isDirty or dataStore == nil then
-			return
+		if entry == nil or not entry.canSave or dataStore == nil then
+			return false
+		end
+		if not entry.isDirty then
+			return true
 		end
 		local snapshot = table.clone(entry.data)
 		local isSaved = withRetry(retries, function()
@@ -125,6 +130,7 @@ function PlayerData.new(options: Options)
 		if isSaved then
 			entry.isDirty = false
 		end
+		return isSaved
 	end
 
 	-- 読み込み済みのデータ（読み込み前は nil）
@@ -150,8 +156,35 @@ function PlayerData.new(options: Options)
 		return entry ~= nil and not entry.canSave
 	end
 
-	function store.saveNow(player: Player)
-		save(player)
+	function store.saveNow(player: Player): boolean
+		return save(player)
+	end
+
+	-- 課金の付与（ProcessReceipt 用）。同じ receiptId は二度付与しない。
+	-- 付与と「処理済みの記録」を同じデータに入れて保存する。戻り値：
+	--   "granted" … 付与して保存できた（または前に付与済み）→ PurchaseGranted を返してよい
+	--   "pending" … まだ付与できない／保存できなかった → NotProcessedYet を返す（Roblox があとで再送する）
+	function store.grantOnce(player: Player, receiptId: string, change: ({ [string]: any }) -> ()): string
+		local entry = entries[player]
+		if entry == nil or not entry.canSave then
+			return "pending"
+		end
+		local receipts = entry.data.receipts
+		if typeof(receipts) ~= "table" then
+			receipts = {}
+			entry.data.receipts = receipts
+		end
+		if table.find(receipts, receiptId) == nil then
+			change(entry.data)
+			table.insert(receipts, receiptId)
+			-- 古い記録は消す（Roblox の再送はふつう短い期間なので、新しい分だけ残せば足りる）
+			while #receipts > RECEIPT_HISTORY do
+				table.remove(receipts, 1)
+			end
+			entry.isDirty = true
+		end
+		-- 保存できなくても、メモリ上は付与済みなので再送されても二重にはならない
+		return if save(player) then "granted" else "pending"
 	end
 
 	function store.start()

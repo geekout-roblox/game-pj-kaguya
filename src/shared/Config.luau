@@ -139,6 +139,15 @@ Config.Ranking = {
 	RefreshSeconds = 60,
 }
 
+-- 課金「復活」：負けたあと、この秒数のあいだ復活を買える。買うとライブゲージ半分でその夜をやり直す（同じ回に1回まで）
+Config.Revive = {
+	WindowSeconds = 10,
+	GaugeRatio = 0.5,
+}
+
+-- ゲームパス「月光級のネオンソード」：見た目違い＋少し強い
+Config.MoonlightSword = { damageMul = 1.15 }
+
 -- ショップ（屋台）
 Config.ShopRequestCooldown = 0.3 -- 購入のお願いを受け付ける間隔（秒）
 

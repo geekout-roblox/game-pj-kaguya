@@ -19,8 +19,16 @@ local NeonSwordService = {}
 
 local lastSwing: { [Player]: number } = {}
 
+-- ゲームパス「月光級のネオンソード」（属性 Pass_MOONLIGHT_NEON_SWORD）を持っていれば少し強く、色も変わる
+local MOONLIGHT_COLORS = { Color3.fromRGB(200, 230, 255), Color3.fromRGB(255, 255, 255) }
+
+local function hasMoonlight(player: Player): boolean
+	return player:GetAttribute("Pass_MOONLIGHT_NEON_SWORD") == true
+end
+
 local function getDamage(player: Player): number
-	return Config.Weapons.neon_sword.damage * Weapons.getDamageMultiplier(player, "neon_sword")
+	local passMul = if hasMoonlight(player) then Config.MoonlightSword.damageMul else 1
+	return Config.Weapons.neon_sword.damage * Weapons.getDamageMultiplier(player, "neon_sword") * passMul
 end
 
 -- 振ったときの光の弧（見た目だけ）
@@ -77,7 +85,8 @@ end
 local function buildTool(player: Player): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = TOOL_NAME
-	tool.ToolTip = "ネオンソード"
+	local isMoonlight = hasMoonlight(player)
+	tool.ToolTip = if isMoonlight then "月光級のネオンソード" else "ネオンソード"
 	tool.CanBeDropped = false
 	tool.GripPos = Vector3.new(0, -1.6, 0)
 
@@ -85,7 +94,7 @@ local function buildTool(player: Player): Tool
 	handle.Name = "Handle"
 	handle.Size = Vector3.new(0.4, 4, 0.4)
 	handle.Material = Enum.Material.Neon
-	handle.Color = BLADE_COLORS[1]
+	handle.Color = if isMoonlight then MOONLIGHT_COLORS[1] else BLADE_COLORS[1]
 	handle.CanCollide = false
 	handle.Massless = true
 	handle.Parent = tool
@@ -109,32 +118,9 @@ local function buildTool(player: Player): Tool
 	return tool
 end
 
-local function giveSword(player: Player)
-	local backpack = player:FindFirstChildOfClass("Backpack")
-	if backpack == nil or backpack:FindFirstChild(TOOL_NAME) then
-		return
-	end
-	local character = player.Character
-	if character and character:FindFirstChild(TOOL_NAME) then
-		return
-	end
-	buildTool(player).Parent = backpack
-end
-
-local function setUpPlayer(player: Player)
-	player.CharacterAdded:Connect(function()
-		task.defer(giveSword, player)
-	end)
-	if player.Character then
-		giveSword(player)
-	end
-end
-
 function NeonSwordService:Start()
-	Players.PlayerAdded:Connect(setUpPlayer)
-	for _, player in Players:GetPlayers() do
-		setUpPlayer(player)
-	end
+	-- 初期装備なので全員が持つ（Weapons.giveNow で持ち替えられるよう共通の配り方を使う）
+	Weapons.giveOnSpawn(TOOL_NAME, buildTool)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastSwing[player] = nil
 	end)

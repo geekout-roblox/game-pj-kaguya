@@ -75,6 +75,19 @@ function SabiService.trigger(triggeredBy: Player?): boolean
 	return true
 end
 
+-- 課金「サビすぐ発動」：夜なら今すぐ、夜でなければ次の夜の始まりに出す
+local queuedBy: Player? = nil
+local hasQueued = false
+
+function SabiService.triggerOrQueue(player: Player)
+	if SabiService.trigger(player) then
+		return
+	end
+	hasQueued = true
+	queuedBy = player
+	Notice.send(player, "サビすぐ発動は、次の夜の始まりに出るよ！")
+end
+
 local function onRepelled(player: Player, kind: string)
 	if isTriggering then
 		return
@@ -95,6 +108,13 @@ function SabiService:Start()
 		-- 1夜目に戻ったとき（負けたとき）はゲージも 0 から
 		if phase == "day" and night == 1 then
 			setGauge(0)
+		elseif phase == "night" and hasQueued then
+			hasQueued = false
+			local player = queuedBy
+			queuedBy = nil
+			task.delay(3, function()
+				SabiService.trigger(if player and player.Parent then player else nil)
+			end)
 		end
 	end)
 end
